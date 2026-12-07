@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ephesus — Ancient City · İzmir, Türkiye</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Cormorant Garamond","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#f4ead8}
+  canvas{display:block}
+  #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2a2118 0%,#0b0906 75%);z-index:20;transition:opacity 1.2s ease}
+  #loader h1{font-weight:400;letter-spacing:.55em;font-size:42px;margin:0 0 6px 0;padding-left:.55em}
+  #loader .sub{letter-spacing:.35em;font-size:13px;opacity:.7;text-transform:uppercase}
+  #loader .bar{width:280px;height:1px;background:rgba(255,255,255,.15);margin-top:34px;position:relative;overflow:hidden}
+  #loader .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#e9cf9b;transition:width .3s}
+  #loader .msg{margin-top:12px;font-size:12px;letter-spacing:.2em;opacity:.55;font-family:Georgia,serif;font-style:italic}
+  #hud{position:fixed;left:28px;top:24px;z-index:5;pointer-events:none;text-shadow:0 1px 12px rgba(0,0,0,.55);transition:opacity .6s}
+  #hud h1{margin:0;font-weight:400;font-size:30px;letter-spacing:.45em}
+  #hud p{margin:4px 0 0 2px;font-size:12px;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
+  #panel{position:fixed;right:20px;bottom:20px;z-index:5;display:flex;flex-direction:column;gap:8px;align-items:flex-end;font-family:Georgia,serif;transition:opacity .6s}
+  #panel .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  #panel button{background:rgba(20,16,12,.55);color:#f2e6cf;border:1px solid rgba(240,220,180,.35);padding:7px 12px;font:12px Georgia,serif;letter-spacing:.12em;cursor:pointer;backdrop-filter:blur(6px);border-radius:2px}
+  #panel button:hover,#panel button.on{background:rgba(233,207,155,.85);color:#1d150c}
+  #panel label{font-size:11px;letter-spacing:.15em;background:rgba(20,16,12,.55);padding:6px 10px;border:1px solid rgba(240,220,180,.25);backdrop-filter:blur(6px);display:flex;align-items:center;gap:8px}
+  #panel input[type=range]{width:160px;accent-color:#e9cf9b}
+  #caption{position:fixed;left:0;right:0;bottom:11%;text-align:center;z-index:6;pointer-events:none;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+  #caption .t{font-size:64px;letter-spacing:.5em;padding-left:.5em;font-weight:400}
+  #caption .s{font-size:17px;letter-spacing:.42em;padding-left:.42em;text-transform:uppercase;margin-top:6px;opacity:.9}
+  #caption .k{font-size:12px;letter-spacing:.5em;padding-left:.5em;text-transform:uppercase;opacity:.75;margin-bottom:10px}
+  #bars{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .8s}
+  #bars:before,#bars:after{content:"";position:absolute;left:0;right:0;height:9.5vh;background:#000}
+  #bars:before{top:0}#bars:after{bottom:0}
+  #help{position:fixed;left:28px;bottom:22px;font:11px Georgia,serif;letter-spacing:.12em;opacity:.65;z-index:5;text-shadow:0 1px 6px #000;transition:opacity .6s}
+  body.capture #hud,body.capture #panel,body.capture #help{display:none}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loader"><h1>EPHESUS</h1><div class="sub">Ancient City · İzmir</div><div class="bar"><i id="lbar"></i></div><div class="msg" id="lmsg">laying the foundations…</div></div>
+<div id="hud"><h1>EPHESUS</h1><p>Ἔφεσος · Selçuk, İzmir · Türkiye</p></div>
+<div id="bars"></div>
+<div id="caption"><div class="k" id="ck"></div><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
+<div id="panel">
+  <div class="row">
+    <button data-view="library">Library of Celsus</button>
+    <button data-view="curetes">Curetes Street</button>
+    <button data-view="hadrian">Temple of Hadrian</button>
+    <button data-view="theatre">Great Theatre</button>
+    <button data-view="aerial">Aerial</button>
+  </div>
+  <div class="row">
+    <label>Sun <input id="sun" type="range" min="4" max="60" step="0.5" value="27"></label>
+    <button id="tour">▶ Cinematic Tour</button>
+  </div>
+</div>
+<div id="help">Drag to orbit · Right-drag to pan · Scroll to zoom</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* =====================================================================
+   EPHESUS — procedural reconstruction of the ruins as they stand today.
+   Everything (geometry, materials, textures, sky, vegetation) is generated
+   in code. Units are metres. +x = east, -z = north, +y = up.
+   ===================================================================== */
+
+const PARAMS = new URLSearchParams(location.search);
+const CAPTURE = PARAMS.has('capture');
+const QUALITY = PARAMS.get('q') || 'high';
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const PI = Math.PI, TAU = PI * 2;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// ---------- seeded random ----------
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let rnd = mulberry32(1453);
+const R = (a = 0, b = 1) => a + (b - a) * rnd();
+const RI = (a, b) => Math.floor(R(a, b + 1));
+const chance = p => rnd() < p;
+
+// ---------- 2D simplex noise (for terrain / placement) ----------
+const Noise2 = (() => {
+  const g = mulberry32(77); const p = new Uint8Array(512); const pp = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { const j = Math.floor(g() * (i + 1)); [pp[i], pp[j]] = [pp[j], pp[i]]; }
+  for (let i = 0; i < 512; i++) p[i] = pp[i & 255];
+  const G = [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
+  const F2 = 0.5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
+  return function (x, y) {
+    const s = (x + y) * F2, i = Math.floor(x + s), j = Math.floor(y + s), t = (i + j) * G2;
+    const x0 = x - (i - t), y0 = y - (j - t); const i1 = x0 > y0 ? 1 : 0, j1 = 1 - i1;
+    const x1 = x0 - i1 + G2, y1 = y0 - j1 + G2, x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2;
+    const ii = i & 255, jj = j & 255; let n = 0;
+    let t0 = .5 - x0 * x0 - y0 * y0; if (t0 > 0) { const gr = G[p[ii + p[jj]] & 7]; t0 *= t0; n += t0 * t0 * (gr[0] * x0 + gr[1] * y0); }
+    let t1 = .5 - x1 * x1 - y1 * y1; if (t1 > 0) { const gr = G[p[ii + i1 + p[jj + j1]] & 7]; t1 *= t1; n += t1 * t1 * (gr[0] * x1 + gr[1] * y1); }
+    let t2 = .5 - x2 * x2 - y2 * y2; if (t2 > 0) { const gr = G[p[ii + 1 + p[jj + 1]] & 7]; t2 *= t2; n += t2 * t2 * (gr[0] * x2 + gr[1] * y2); }
+    return 70 * n;
+  };
+})();
+const fbm2 = (x, y, o = 5) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * Noise2(x, y); x = x * 2.03 + 11.3; y = y * 2.03 + 7.7; a *= .5; } return s; };
+
+// ---------- renderer / scene ----------
+const W = CAPTURE ? +(PARAMS.get('w') || 1920) : innerWidth;
+const H = CAPTURE ? +(PARAMS.get('h') || 1080) : innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: CAPTURE });
+renderer.setPixelRatio(CAPTURE ? 1 : Math.min(devicePixelRatio, 1.5));
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = +(PARAMS.get('exp') || 0.52);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, W / H, 0.25, 9000);
+camera.position.set(62, 9, 26);
+
+const U = { uTime: { value: 0 }, uSunDir: { value: V3(0.8, 0.35, 0.45).normalize() } };
+const FLAT = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); FLAT.needsUpdate = true;
+
+/* =====================================================================
+   GLSL: noise library + procedural surface "kinds"
+   ===================================================================== */
+const NOISE_GLSL = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+10.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.5-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 105.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+float fbm(vec3 p,int o){float s=0.0,a=0.5;for(int i=0;i<7;i++){if(i>=o)break;s+=a*snoise(p);p=p*2.07+vec3(13.1,7.3,3.7);a*=0.5;}return s;}
+vec3 hash33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float hash13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+// cellular: x=F1 y=F2 z=cell id
+vec3 worley(vec3 p){vec3 i=floor(p),f=fract(p);float d1=8.0,d2=8.0;float id=0.0;
+  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(float(x),float(y),float(z));vec3 o=hash33(i+g);vec3 r=g+o-f;float d=dot(r,r);
+    if(d<d1){d2=d1;d1=d;id=hash13(i+g);}else if(d<d2){d2=d;}}
+  return vec3(sqrt(d1),sqrt(d2),id);}
+`;
+
+// Each kind writes: c (albedo), gH (height, metres), gRough.
+const KINDS = {
+marble: /* glsl */`
+  float n1=fbm(P*0.45,4);
+  float n2=fbm(P*vec3(1.1,0.45,1.1)+n1*1.3,3);
+  float vein=1.0-smoothstep(0.0,0.045,abs(n2+0.08));
+  float pat=fbm(P*0.85+vec3(3.1),3);
+  vec3 c=mix(vec3(0.62,0.58,0.51),vec3(0.76,0.735,0.68),smoothstep(-0.6,0.6,n1));
+  c=mix(c,vec3(0.70,0.55,0.38),smoothstep(-0.1,0.8,pat)*0.5*uPatina);
+  c=mix(c,vec3(0.56,0.57,0.60),vein*0.35);
+  float vert=1.0-abs(N.y);
+  float streak=fbm(vec3(WP.x*2.6,WP.y*0.17,WP.z*2.6)+7.0,3);
+  c*=1.0-vert*smoothstep(0.0,0.7,streak)*0.30;
+  c*=1.0-max(-N.y,0.0)*0.30*smoothstep(-0.4,0.5,pat);
+  float l1=snoise(WP*4.5)*0.6+snoise(WP*12.0)*0.4;
+  float lich=smoothstep(0.52,0.78,l1)*det*(0.3+0.7*max(N.y,0.0));
+  c=mix(c,vec3(0.21,0.20,0.17),lich*0.6);
+  float l2=smoothstep(0.6,0.86,snoise(WP*2.6+vec3(5.0)));
+  c=mix(c,vec3(0.80,0.53,0.20),l2*0.32*det);
+  float low=1.0-smoothstep(0.0,1.6,WP.y-uGround);
+  c*=1.0-low*0.22;
+  gH=n1*0.004+snoise(WP*7.0)*0.0022*det+snoise(WP*38.0)*0.0006*det-lich*0.0005-vein*0.0006;
+  gRough=0.62+pat*0.16+lich*0.2-vein*0.08;
+  if(uAshlar>0.5){
+    vec2 tg=normalize(vec2(-N.z,N.x)+1e-4); float hz=dot(WP.xz,tg);
+    float yb=(WP.y-uGround)/0.62; float row=floor(yb);
+    float bx=hz/1.18+mod(row,2.0)*0.5+hash13(vec3(row,7.0,1.0))*0.3;
+    float jy=abs(fract(yb)-0.5)*2.0; float jx=abs(fract(bx)-0.5)*2.0;
+    float j=max(smoothstep(0.965,0.99,jy),smoothstep(0.975,0.995,jx))*(1.0-abs(N.y));
+    float bid=hash13(vec3(floor(bx),row,2.0));
+    c*=0.97+0.05*bid; c=mix(c,c*0.62,j*0.7); gH-=j*0.006; 
+  }
+  c*=uTint;
+`,
+granite: /* glsl */`
+  float s1=snoise(WP*55.0),s2=snoise(WP*23.0+3.0),n1=fbm(WP*0.6,3);
+  vec3 c=uColA*(0.85+0.15*n1);
+  c=mix(c,vec3(0.07,0.06,0.06),smoothstep(0.45,0.75,s1)*det);
+  c=mix(c,uColB,smoothstep(0.35,0.7,s2)*0.6);
+  float streak=fbm(vec3(WP.x*3.0,WP.y*0.2,WP.z*3.0),3);
+  c*=1.0-(1.0-abs(N.y))*smoothstep(0.1,0.7,streak)*0.25;
+  gH=snoise(WP*30.0)*0.0006*det+n1*0.002;
+  gRough=0.5+0.2*n1;
+`,
+limestone: /* glsl */`
+  float n1=fbm(P*0.5,4),n2=snoise(P*3.0),n3=snoise(WP*17.0);
+  vec3 c=mix(vec3(0.54,0.50,0.44),vec3(0.70,0.66,0.59),smoothstep(-0.5,0.6,n1+n2*0.25));
+  c=mix(c,vec3(0.74,0.60,0.45),smoothstep(0.2,0.8,fbm(P*0.9+2.0,2))*0.35*uPatina);
+  float l1=snoise(WP*4.0)*0.6+snoise(WP*10.0)*0.4;
+  float lich=smoothstep(0.5,0.8,l1)*det*(0.3+0.7*max(N.y,0.0));
+  c=mix(c,vec3(0.22,0.21,0.18),lich*0.55);
+  float streak=fbm(vec3(WP.x*2.0,WP.y*0.2,WP.z*2.0),3);
+  c*=1.0-(1.0-abs(N.y))*smoothstep(0.1,0.7,streak)*0.25;
+  float low=1.0-smoothstep(0.0,1.2,WP.y-uGround);
+  c*=1.0-low*0.25;
+  gH=n1*0.01+n2*0.004*det+n3*0.0012*det-lich*0.0008;
+  gRough=0.75+0.15*n1;
+  c*=uTint;
+`,
+seat: /* glsl */`
+  vec2 rel=WP.xz-uCenter.xz; float rr=length(rel); float ang=atan(rel.y,rel.x);
+  float blk=ang*rr/1.25+hash13(vec3(floor(rr*1.3)))*7.0;
+  float joint=smoothstep(0.475,0.494,abs(fract(blk)-0.5));
+  float rowj=smoothstep(0.43,0.49,abs(fract(rr*1.3+0.5)-0.5))*0.0;
+  float bid=hash13(vec3(floor(blk),floor(rr*1.3),1.0));
+  float n1=fbm(WP*0.5,4),n2=snoise(WP*3.0),n3=snoise(WP*17.0);
+  vec3 c=mix(vec3(0.56,0.52,0.46),vec3(0.72,0.68,0.61),smoothstep(-0.5,0.6,n1+n2*0.25+bid*0.4-0.2));
+  c=mix(c,vec3(0.76,0.62,0.46),smoothstep(0.1,0.8,fbm(WP*0.7+2.0,2))*0.3);
+  float l1=snoise(WP*4.0)*0.6+snoise(WP*10.0)*0.4;
+  float lich=smoothstep(0.45,0.8,l1)*det*(0.3+0.7*max(N.y,0.0));
+  c=mix(c,vec3(0.24,0.22,0.18),lich*0.55);
+  c=mix(c,vec3(0.36,0.33,0.27),joint*0.7);
+  float dirt=smoothstep(0.2,0.7,fbm(WP*0.15,3))*max(N.y,0.0);
+  c=mix(c,vec3(0.55,0.45,0.33),dirt*0.45);
+  gH=n1*0.01+n2*0.004*det+n3*0.0012*det-joint*0.012;
+  gRough=0.78+0.12*n1;
+`,
+rubble: /* glsl */`
+  vec3 Q=WP*vec3(3.0,4.2,3.0);
+  vec3 w=worley(Q+fbm(WP*0.6,2)*0.35);
+  float mortar=1.0-smoothstep(0.02,0.07,w.y-w.x);
+  float n1=fbm(WP*2.5,3),n2=snoise(WP*14.0);
+  vec3 stone=mix(vec3(0.40,0.36,0.31),vec3(0.66,0.61,0.53),w.z);
+  stone=mix(stone,vec3(0.62,0.46,0.34),step(0.83,w.z)*0.6);
+  stone*=0.88+0.12*n1;
+  vec3 mort=vec3(0.50,0.46,0.40)*(0.85+0.15*n2);
+  vec3 c=mix(stone,mort,mortar);
+  float streak=fbm(vec3(WP.x*2.0,WP.y*0.2,WP.z*2.0),3);
+  c*=1.0-(1.0-abs(N.y))*smoothstep(0.1,0.7,streak)*0.22;
+  float lich=smoothstep(0.55,0.85,snoise(WP*3.5))*det;
+  c=mix(c,vec3(0.24,0.23,0.19),lich*0.4);
+  float low=1.0-smoothstep(0.0,1.0,WP.y-uGround); c*=1.0-low*0.2;
+  gH=(1.0-mortar)*(0.014*(1.0-w.x*0.7))+n1*0.006*det+n2*0.0015*det-mortar*0.02;
+  gRough=0.85;
+`,
+mixtum: /* glsl */`
+  vec2 tg=normalize(vec2(-N.z,N.x)+1e-4); float hz=dot(WP.xz,tg);
+  float yb=WP.y-uGround;
+  float band=step(fract(yb/1.35),0.33);
+  float row=floor(yb/0.088); float bx=hz/0.31+mod(row,2.0)*0.5;
+  float bj=min(abs(fract(yb/0.088)-0.5)*2.0,1.0); float bjx=abs(fract(bx)-0.5)*2.0;
+  float bm=max(smoothstep(0.62,0.78,bj),smoothstep(0.86,0.95,bjx));
+  float bid=hash13(vec3(floor(bx),row,3.0));
+  vec3 brick=mix(vec3(0.42,0.24,0.16),vec3(0.58,0.38,0.27),bid)*(0.8+0.2*snoise(WP*9.0));
+  vec3 Q=WP*vec3(3.2,4.4,3.2);
+  vec3 w=worley(Q+fbm(WP*0.6,2)*0.35);
+  float mortar=1.0-smoothstep(0.02,0.07,w.y-w.x);
+  vec3 stone=mix(vec3(0.42,0.38,0.32),vec3(0.66,0.62,0.54),w.z)*(0.88+0.12*fbm(WP*2.5,2));
+  vec3 mort=vec3(0.52,0.48,0.42);
+  vec3 cs=mix(stone,mort,mortar); vec3 cb=mix(brick,mort,bm);
+  vec3 c=mix(cs,cb,band);
+  float streak=fbm(vec3(WP.x*2.0,WP.y*0.2,WP.z*2.0),3);
+  c*=1.0-(1.0-abs(N.y))*smoothstep(0.1,0.7,streak)*0.22;
+  float low=1.0-smoothstep(0.0,1.0,yb); c*=1.0-low*0.2;
+  gH=mix((1.0-mortar)*0.022*(1.0-w.x*0.7)-mortar*0.02,(1.0-bm)*0.008-bm*0.012,band)+snoise(WP*14.0)*0.0015*det;
+  gRough=0.86;
+`,
+ground: /* glsl */`
+  float g1=fbm(WP*0.012,4),g2=fbm(WP*0.09,3),g3=snoise(WP*0.9),g4=snoise(WP*4.0);
+  float slope=1.0-N.y;
+  vec3 soil=mix(vec3(0.50,0.40,0.28),vec3(0.64,0.53,0.38),g2*0.5+0.5);
+  vec3 dry=mix(vec3(0.68,0.57,0.35),vec3(0.57,0.49,0.29),g3*0.5+0.5);
+  vec3 green=mix(vec3(0.22,0.25,0.12),vec3(0.31,0.32,0.17),g3*0.5+0.5);
+  vec3 rock=mix(vec3(0.38,0.36,0.32),vec3(0.52,0.49,0.44),g3*0.5+0.5);
+  float wG=smoothstep(-0.25,0.25,g1+g2*0.45);
+  vec3 c=mix(soil,dry,wG);
+  c=mix(c,green,smoothstep(0.2,0.6,g2+g1*0.6)*0.45);
+  float site=vData.x;
+  c=mix(c,mix(vec3(0.58,0.50,0.38),vec3(0.48,0.41,0.31),g4*0.5+0.5),site*0.6);
+  float scrub=smoothstep(0.25,0.55,snoise(WP*0.35)*0.6+snoise(WP*1.1)*0.4+g1*0.5)*(1.0-site);
+  c=mix(c,vec3(0.17,0.19,0.10)*(0.8+0.3*g3),scrub*0.75);
+  float wR=smoothstep(0.28,0.5,slope+g2*0.3+g4*0.05);
+  c=mix(c,rock,wR);
+  float far=smoothstep(600.0,2600.0,camD);
+  c=mix(c,vec3(0.47,0.45,0.33),far*0.35);
+  c*=0.92+0.08*g4*det;
+  gH=g2*0.08+g3*0.02+g4*0.006*det+snoise(WP*11.0)*0.002*det+wR*snoise(WP*1.7)*0.06;
+  gRough=0.96-wR*0.12; gH+=scrub*0.05*snoise(WP*3.0);
+`,
+bark: /* glsl */`
+  float n1=snoise(vec3(WP.x*9.0,WP.y*1.4,WP.z*9.0)),n2=snoise(WP*25.0);
+  vec3 c=mix(vec3(0.20,0.16,0.13),vec3(0.42,0.37,0.31),n1*0.5+0.5)*uTint;
+  gH=n1*0.012+n2*0.002; gRough=0.92;
+`,
+leaf: /* glsl */`
+  float f1=snoise(WP*2.2),f2=snoise(WP*7.5),f3=snoise(WP*19.0);
+  vec3 c=uTint*(0.72+0.22*f1+0.14*f2+0.08*f3);
+  vec3 Vv=normalize(cameraPosition-WP);
+  float rim=1.0-abs(dot(N,Vv));
+  float th=f1*0.35+f2*0.35+f3*0.25+0.5;
+  if(th<rim*1.15-0.25) discard;
+  float sunF=max(dot(N,uSunDir),0.0);
+  c*=0.9+0.25*sunF;
+  gH=f2*0.04+f3*0.015; gRough=0.82;
+`,
+plain: /* glsl */`
+  vec3 c=vec3(1.0); gH=0.0; gRough=0.6;
+`,
+};
+
+const FRAG_HEAD = /* glsl */`
+varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
+uniform float uTime; uniform vec3 uTint; uniform float uBump; uniform float uPatina; uniform float uGround;
+uniform float uAshlar; uniform vec3 uColA; uniform vec3 uColB; uniform vec3 uCenter; uniform vec3 uSunDir; uniform float uScale;
+float gH=0.0; float gRough=0.8;
+${NOISE_GLSL}
+`;
+const BUMP_PARS = /* glsl */`
+uniform sampler2D bumpMap; uniform float bumpScale;
+vec2 dHdxy_fwd(){
+  vec2 dSTdx=dFdx(vBumpMapUv), dSTdy=dFdy(vBumpMapUv);
+  float Hll=bumpScale*texture2D(bumpMap,vBumpMapUv).x;
+  float dBx=bumpScale*texture2D(bumpMap,vBumpMapUv+dSTdx).x-Hll;
+  float dBy=bumpScale*texture2D(bumpMap,vBumpMapUv+dSTdy).x-Hll;
+  return vec2(dBx,dBy)+vec2(dFdx(gH),dFdy(gH))*uBump;
+}
+vec3 perturbNormalArb(vec3 surf_pos,vec3 surf_norm,vec2 dHdxy,float faceDirection){
+  vec3 vSigmaX=dFdx(surf_pos); vec3 vSigmaY=dFdy(surf_pos); vec3 vN=surf_norm;
+  vec3 R1=cross(vSigmaY,vN); vec3 R2=cross(vN,vSigmaX);
+  float fDet=dot(vSigmaX,R1)*faceDirection;
+  vec3 vGrad=sign(fDet)*(dHdxy.x*R1+dHdxy.y*R2);
+  vec3 _r=abs(fDet)*surf_norm-vGrad; float _l=dot(_r,_r);
+  if(!(_l>1e-20)) return surf_norm;
+  return _r*inversesqrt(_l);
+}`;
+
+const VERT_HEAD = /* glsl */`
+varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
+#ifdef HAS_DATA
+attribute vec3 aData;
+#endif
+uniform float uTime;
+`;
+const VERT_BODY = /* glsl */`
+  vec4 _wp=vec4(transformed,1.0);
+  #ifdef USE_INSTANCING
+  _wp=instanceMatrix*_wp;
+  #endif
+  _wp=modelMatrix*_wp; vWPos=_wp.xyz;
+  vec3 _wn=objectNormal;
+  #ifdef USE_INSTANCING
+  _wn=mat3(instanceMatrix)*_wn;
+  #endif
+  vWNrm=normalize(mat3(modelMatrix)*_wn);
+  #ifdef HAS_DATA
+  vData=aData;
+  #else
+  vData=vec3(0.0);
+  #endif
+`;
+
+const MATS = [];
+function makeMat(kind, o = {}) {
+  const m = new THREE.MeshStandardMaterial({
+    color: o.color ?? 0xffffff, roughness: 0.8, metalness: 0,
+    bumpMap: o.bumpMap || FLAT, bumpScale: o.bumpScale ?? 0,
+    map: o.map || null, side: o.side ?? THREE.FrontSide, envMapIntensity: o.env ?? 1,
+  });
+  if (o.data) m.defines = { HAS_DATA: '' };
+  const uni = {
+    uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uBump: { value: o.bump ?? 1.0 },
+    uPatina: { value: o.patina ?? 1.0 }, uGround: { value: o.ground ?? 0.0 },
+    uColA: { value: new THREE.Color(o.colA ?? 0x888888) }, uColB: { value: new THREE.Color(o.colB ?? 0xcccccc) },
+    uCenter: { value: o.center || V3(0, 0, 0) }, uScale: { value: o.scale ?? 1 }, uAshlar: { value: o.ashlar ? 1 : 0 },
+  };
+  m.userData.uni = uni;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uni, { uTime: U.uTime, uSunDir: U.uSunDir });
+    let vs = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
+      .replace('#include <project_vertex>', (o.vertexPre || '') + '#include <project_vertex>\n' + VERT_BODY);
+    if (o.vertexBegin) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + o.vertexBegin);
+    sh.vertexShader = vs;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FRAG_HEAD)
+      .replace('#include <bumpmap_pars_fragment>', BUMP_PARS)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 WP=vWPos; vec3 P=vWPos*uScale; vec3 N=normalize(vWNrm);
+        float camD=length(vWPos-cameraPosition); float det=1.0-smoothstep(18.0,110.0,camD);
+        ${KINDS[kind]}
+        diffuseColor.rgb*=c;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(gRough,0.04,1.0);');
+  };
+  m.customProgramCacheKey = () => kind + '|' + (o.key || '') + (o.vertexBegin ? 'vb' : '');
+  MATS.push(m);
+  return m;
+}
+
+// ---------- canvas texture helpers ----------
+function canvasTex(w, h, draw, opt = {}) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = opt.wrapS ?? THREE.RepeatWrapping; t.wrapT = opt.wrapT ?? THREE.ClampToEdgeWrapping;
+  t.anisotropy = 8; t.colorSpace = opt.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return t;
+}
+function blurPass(g, w, h, px) { const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'); g2.filter = `blur(${px}px)`; g2.drawImage(g.canvas, 0, 0); g.clearRect(0, 0, w, h); g.drawImage(c2, 0, 0); }
+
+// Acanthus rinceau (vine scroll) relief for friezes — height map
+const FRIEZE_TEX = canvasTex(1024, 256, (g, w, h) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const rr = mulberry32(9);
+  const spiral = (cx, cy, r0, dir) => {
+    g.beginPath();
+    for (let a = 0; a < TAU * 1.6; a += 0.08) { const r = r0 * (1 - a / (TAU * 1.9)); g.lineTo(cx + Math.cos(a * dir) * r, cy + Math.sin(a * dir) * r); }
+    g.stroke();
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.85 + 0.4, r = r0 * (1 - a / (TAU * 1.9)) + 9;
+      const lx = cx + Math.cos(a * dir) * r, ly = cy + Math.sin(a * dir) * r;
+      g.beginPath(); g.ellipse(lx, ly, 13 + rr() * 5, 6, a * dir + 0.9, 0, TAU); g.fill();
+    }
+    g.beginPath(); g.arc(cx, cy, 9, 0, TAU); g.fill();
+  };
+  // main undulating stem
+  g.strokeStyle = '#bbb'; g.fillStyle = '#ddd'; g.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    g.lineWidth = pass ? 7 : 12; g.strokeStyle = pass ? '#fff' : '#999'; g.fillStyle = pass ? '#fff' : '#aaa';
+    g.beginPath();
+    for (let x = 0; x <= w; x += 4) g.lineTo(x, h / 2 + Math.sin(x / w * TAU * 4) * h * 0.22);
+    g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const x = (i + 0.5) * w / 8; const up = i % 2 === 0;
+      spiral(x, h / 2 + (up ? -1 : 1) * h * 0.08, h * 0.30, up ? 1 : -1);
+    }
+  }
+  blurPass(g, w, h, 2.5);
+  // border fillets
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+});
+
+function inscriptionTex(lines, w = 1024, h = 256) {
+  return canvasTex(w, h, (g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8b8174'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fs = Math.floor(h / (lines.length + 0.9));
+    g.font = `600 ${fs}px "Times New Roman",Times,serif`;
+    lines.forEach((l, i) => { g.save(); g.translate(w / 2, h * (i + 1) / (lines.length + 1)); g.scale(0.92, 1); g.fillText(l, 0, 0); g.restore(); });
+    g.filter = 'blur(1px)';
+  }, { srgb: true, wrapS: THREE.ClampToEdgeWrapping });
+}
+
+// ---------- shared materials ----------
+const M = {
+  marble: makeMat('marble', { key: 'm' }),
+  marbleCap: makeMat('marble', { side: THREE.DoubleSide, key: 'mc' }),
+  marbleWarm: makeMat('marble', { tint: 0xf3e6d2, patina: 1.4, key: 'mw', ashlar: true, ground: 1.6 }),
+  marbleCool: makeMat('marble', { tint: 0xe4e2de, patina: 0.5, key: 'mcool' }),
+  frieze: makeMat('marble', { bumpMap: FRIEZE_TEX, bumpScale: 0.03, key: 'fr' }),
+  granite: makeMat('granite', { colA: 0x8a7e78, colB: 0xb09a8e, key: 'g1' }),
+  cipollino: makeMat('granite', { colA: 0x8a8f88, colB: 0xb9bdb5, key: 'g2' }),
+  lime: makeMat('limestone', { key: 'l' }),
+  rubble: makeMat('rubble', { key: 'r' }),
+  mixtum: makeMat('mixtum', { key: 'x' }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 1 }),
+};
+
+/* =====================================================================
+   GEOMETRY TOOLKIT
+   ===================================================================== */
+const XF = [new THREE.Matrix4()];
+const pushXF = (m) => XF.push(XF[XF.length - 1].clone().multiply(m));
+const popXF = () => XF.pop();
+const curXF = () => XF[XF.length - 1];
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+function mat4(x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) {
+  _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e);
+  return new THREE.Matrix4().compose(V3(x, y, z), _q, V3(sx, sy, sz));
+}
+
+// ---- static batches: merged per material ----
+const BATCH = new Map();
+function prepGeo(geo) {
+  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals();
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  g.morphAttributes = {}; g.clearGroups();
+  return g;
+}
+function addGeo(geo, mat, m) {
+  const g = prepGeo(geo);
+  const t = m ? curXF().clone().multiply(m) : curXF().clone();
+  g.applyMatrix4(t);
+  if (!BATCH.has(mat)) BATCH.set(mat, []);
+  BATCH.get(mat).push(g);
+}
+function flushBatches(opt = {}) {
+  for (const [mat, list] of BATCH) {
+    // split into chunks to keep culling useful
+    const CH = 160;
+    for (let i = 0; i < list.length; i += CH) {
+      const merged = mergeGeometries(list.slice(i, i + CH), false);
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = !mat.userData.noCast; mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
+  BATCH.clear();
+}
+function boxG(x0, x1, y0, y1, z0, z1, mat, rounded = 0) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const g = rounded ? new RoundedBoxGeometry(w, h, d, 1, Math.min(rounded, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d);
+  addGeo(g, mat, mat4((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+}
+
+// ---- instancing ----
+const INSTS = [];
+class Inst {
+  constructor(geo, mat, opt = {}) { this.geo = geo; this.mat = mat; this.ms = []; this.cs = []; this.opt = opt; INSTS.push(this); }
+  add(m, col) { this.ms.push(curXF().clone().multiply(m)); this.cs.push(col || null); }
+  build() {
+    if (!this.ms.length) return null;
+    const im = new THREE.InstancedMesh(this.geo, this.mat, this.ms.length);
+    const anyCol = this.cs.some(c => c);
+    const white = new THREE.Color(1, 1, 1);
+    this.ms.forEach((m, i) => { im.setMatrixAt(i, m); if (anyCol) im.setColorAt(i, this.cs[i] || white); });
+    im.castShadow = this.opt.cast !== false; im.receiveShadow = this.opt.receive !== false;
+    im.computeBoundingSphere();
+    if (this.opt.noAO) im.userData.noAO = true;
+    scene.add(im); return im;
+  }
+}
+const INSTMAP = new Map();
+function inst(name, geoFn, mat, opt) {
+  const k = name + '|' + mat.uuid;
+  if (!INSTMAP.has(k)) INSTMAP.set(k, new Inst(typeof geoFn === 'function' ? geoFn() : geoFn, mat, opt));
+  return INSTMAP.get(k);
+}
+const GEO_CACHE = new Map();
+const cachedGeo = (k, fn) => { if (!GEO_CACHE.has(k)) GEO_CACHE.set(k, fn()); return GEO_CACHE.get(k); };
+function tint(r, g, b) { return new THREE.Color(r, g, b); }
+function stoneTint(v = 0.08) { const k = 1 - R(0, v); const w = R(-0.03, 0.03); return tint(k + w, k, k - w * 1.4); }
+
+/* ---------------------------------------------------------------------
+   SWEEP: extrude a 2D profile along a polyline (with mitred corners)
+   mode 'wall': profile (a,b) -> side*a + planeN*b     (cornices, plinths)
+   mode 'rake': profile (a,b) -> planeN*a + side*b     (pediments, door frames, arches)
+   profile point [a,b,smooth]
+   --------------------------------------------------------------------- */
+function sweepGeo(profile, path, planeN, mode = 'wall', opt = {}) {
+  const n = path.length, closed = !!opt.closed;
+  const segS = [], segT = [], cum = [0];
+  const segCount = closed ? n : n - 1;
+  for (let i = 0; i < segCount; i++) {
+    const a = path[i], b = path[(i + 1) % n];
+    const t = b.clone().sub(a).normalize();
+    const s = mode === 'wall' ? t.clone().cross(planeN).normalize() : planeN.clone().cross(t).normalize();
+    segT.push(t); segS.push(s); cum.push(cum[i] + a.distanceTo(b));
+  }
+  const vSide = [];
+  for (let i = 0; i < (closed ? n + 1 : n); i++) {
+    const ii = i % n;
+    let s0, s1;
+    if (closed) { s0 = segS[(ii - 1 + segCount) % segCount]; s1 = segS[ii % segCount]; }
+    else { s0 = segS[Math.max(0, ii - 1)]; s1 = segS[Math.min(segCount - 1, ii)]; }
+    const m = s0.clone().add(s1).normalize(); const d = m.dot(s1);
+    vSide.push(m.multiplyScalar(1 / Math.max(d, 0.25)));
+  }
+  // profile normals
+  const np = profile.length, pn = [], pl = [0];
+  for (let j = 0; j < np - 1; j++) {
+    const da = profile[j + 1][0] - profile[j][0], db = profile[j + 1][1] - profile[j][1];
+    const L = Math.hypot(da, db) || 1e-6; pn.push([db / L, -da / L]); pl.push(pl[j] + L);
+  }
+  const map = (p, side, a, b) => mode === 'wall' ? p.clone().addScaledVector(side, a).addScaledVector(planeN, b) : p.clone().addScaledVector(planeN, a).addScaledVector(side, b);
+  const mapN = (side, na, nb) => mode === 'wall' ? side.clone().multiplyScalar(na).addScaledVector(planeN, nb) : planeN.clone().multiplyScalar(na).addScaledVector(side, nb);
+  const pos = [], nor = [], uv = [];
+  const us = opt.uScale ?? 1, vs = opt.vScale ?? 1;
+  const vnorm = (j, segJ) => {
+    if (profile[j][2] && j > 0 && j < np - 1) { const a = pn[j - 1], b = pn[j]; const x = a[0] + b[0], y = a[1] + b[1], L = Math.hypot(x, y) || 1; return [x / L, y / L]; }
+    return pn[segJ];
+  };
+  for (let k = 0; k < segCount; k++) {
+    const i0 = k, i1 = k + 1;
+    const p0 = path[i0 % n], p1 = path[i1 % n], sd0 = vSide[i0], sd1 = vSide[i1], sN = segS[k];
+    for (let j = 0; j < np - 1; j++) {
+      const A = map(p0, sd0, profile[j][0], profile[j][1]), B = map(p1, sd1, profile[j][0], profile[j][1]);
+      const C = map(p1, sd1, profile[j + 1][0], profile[j + 1][1]), D = map(p0, sd0, profile[j + 1][0], profile[j + 1][1]);
+      const n0 = vnorm(j, j), n1 = vnorm(j + 1, j);
+      const NA = mapN(sN, n0[0], n0[1]), ND = mapN(sN, n1[0], n1[1]);
+      const intended = NA.clone().add(ND);
+      const fn = B.clone().sub(A).cross(C.clone().sub(A));
+      const flip = fn.dot(intended) < 0;
+      const uA = cum[k] * us, uB = cum[k + 1] * us, vA = pl[j] * vs, vD = pl[j + 1] * vs;
+      const quad = flip ? [[A, NA, uA, vA], [C, ND, uB, vD], [B, NA, uB, vA], [A, NA, uA, vA], [D, ND, uA, vD], [C, ND, uB, vD]]
+        : [[A, NA, uA, vA], [B, NA, uB, vA], [C, ND, uB, vD], [A, NA, uA, vA], [C, ND, uB, vD], [D, ND, uA, vD]];
+      for (const [p, nn, u, v] of quad) { pos.push(p.x, p.y, p.z); nor.push(nn.x, nn.y, nn.z); uv.push(u, v); }
+    }
+  }
+  if (opt.caps && !closed) {
+    const contour = profile.map(p => new THREE.Vector2(p[0], p[1]));
+    contour.push(new THREE.Vector2(0, profile[np - 1][1])); contour.push(new THREE.Vector2(0, profile[0][1]));
+    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    [[0, segT[0].clone().negate(), vSide[0]], [n - 1, segT[segCount - 1].clone(), vSide[n - 1]]].forEach(([idx, nrm, sd]) => {
+      for (const t of tris) {
+        const P = t.map(ci => map(path[idx], sd, contour[ci].x, contour[ci].y));
+        const fn = P[1].clone().sub(P[0]).cross(P[2].clone().sub(P[0]));
+        const ord = fn.dot(nrm) < 0 ? [0, 2, 1] : [0, 1, 2];
+        for (const o of ord) { pos.push(P[o].x, P[o].y, P[o].z); nor.push(nrm.x, nrm.y, nrm.z); uv.push(0, 0); }
+      }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+// profile curve helpers
+function curve(a0, b0, a1, b1, type, n = 6) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    const t = i / n; let a, b;
+    if (type === 'ovolo') { const f = t * PI / 2; a = a0 + (a1 - a0) * Math.sin(f); b = b0 + (b1 - b0) * (1 - Math.cos(f)); }
+    else if (type === 'cavetto') { const f = t * PI / 2; a = a0 + (a1 - a0) * (1 - Math.cos(f)); b = b0 + (b1 - b0) * Math.sin(f); }
+    else if (type === 'torus') { const f = t * PI; a = a0 + (a1 - a0) * t + Math.sin(f) * Math.abs(b1 - b0) * 0.5; b = b0 + (b1 - b0) * t; }
+    else { const s = t * t * (3 - 2 * t); a = a0 + (a1 - a0) * s; b = b0 + (b1 - b0) * t; } // cyma
+    out.push([a, b, i < n]);
+  }
+  return out;
+}
+// full entablature profile (architrave / frieze / cornice), units for scale s
+function entProfile(s) {
+  const P = (arr) => arr.map(p => [p[0] * s, p[1] * s, p[2]]);
+  const arch = P([[0, 0], [0, 0.2], [0.025, 0.2], [0.025, 0.42], [0.05, 0.42], [0.05, 0.62], ...curve(0.05, 0.62, 0.1, 0.72, 'ovolo', 4), [0.1, 0.76], [0.02, 0.78]]);
+  const frieze = P([[0.02, 0.78], [0.02, 1.30]]);
+  const corn = P([[0.02, 1.30], ...curve(0.02, 1.30, 0.09, 1.40, 'cyma', 5), [0.09, 1.55], [0.2, 1.56], ...curve(0.2, 1.56, 0.3, 1.69, 'ovolo', 5), [0.3, 1.71], [0.6, 1.71], [0.6, 1.89], [0.625, 1.9], ...curve(0.625, 1.9, 0.75, 2.07, 'cyma', 7), [0.75, 2.1], [0.0, 2.1]]);
+  const rake = P([[0, 0], [0, 0.1], ...curve(0.0, 0.1, 0.08, 0.2, 'ovolo', 4), [0.1, 0.22], [0.36, 0.22], [0.36, 0.4], [0.38, 0.41], ...curve(0.38, 0.41, 0.5, 0.56, 'cyma', 6), [0.5, 0.6], [0.0, 0.6]]);
+  return { arch, frieze, corn, rake, H: 2.1 * s };
+}
+// dentils, egg-and-dart and modillions along a wall-mode path
+function cornOrnaments(path, s, y0, mat = M.marble) {
+  const dent = inst('dentil', () => new THREE.BoxGeometry(1, 1, 1), mat);
+  const egg = inst('egg', () => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(1, 1.25, 0.75); return g; }, mat);
+  const dart = inst('dart', () => { const g = new THREE.ConeGeometry(1, 1, 5); g.rotateX(PI); return g; }, mat);
+  const modl = inst('modillion', () => modillionGeo(), mat);
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1]; const L = a.distanceTo(b);
+    const t = b.clone().sub(a).normalize(); const side = t.clone().cross(V3(0, 1, 0)).normalize();
+    const yaw = Math.atan2(side.x, side.z);
+    const put = (I, spacing, out, y, sx, sy, sz, margin) => {
+      const cnt = Math.floor((L - margin * 2) / spacing); if (cnt < 1) return;
+      const st = (L - cnt * spacing) / 2 + spacing / 2;
+      for (let k = 0; k < cnt; k++) { const p = a.clone().addScaledVector(t, st + k * spacing).addScaledVector(side, out); I.add(mat4(p.x, y0 + y, p.z, yaw, sx, sy, sz)); }
+    };
+    put(dent, 0.135 * s, 0.14 * s, 1.48 * s, 0.085 * s, 0.13 * s, 0.1 * s, 0.12 * s);
+    put(egg, 0.15 * s, 0.235 * s, 1.625 * s, 0.05 * s, 0.05 * s, 0.05 * s, 0.25 * s);
+    const ds = 0.15 * s; const cnt = Math.floor((L - 0.5 * s) / ds);
+    if (cnt > 1) { const st = (L - cnt * ds) / 2; for (let k = 0; k <= cnt; k++) { const p = a.clone().addScaledVector(t, st + k * ds).addScaledVector(side, 0.245 * s); dart.add(mat4(p.x, y0 + 1.61 * s, p.z, yaw, 0.012 * s, 0.09 * s, 0.012 * s)); } }
+    put(modl, 0.52 * s, 0.31 * s, 1.71 * s, s, s, s, 0.3 * s);
+  }
+}
+function modillionGeo() { // console bracket (scroll) under the corona; local: +z outward, top at y=0
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0); sh.lineTo(0.27, 0); sh.lineTo(0.27, -0.035);
+  for (let a = 0; a <= PI * 1.2; a += PI / 10) sh.lineTo(0.22 + Math.cos(a) * 0.045 * (1 - a / 6), -0.075 + Math.sin(-a) * 0.04);
+  sh.quadraticCurveTo(0.12, -0.03, 0.06, -0.08);
+  for (let a = 0; a <= PI * 1.5; a += PI / 10) sh.lineTo(0.04 + Math.cos(PI - a) * 0.04 * (1 - a / 7), -0.08 + Math.sin(PI - a) * 0.04);
+  sh.lineTo(0, -0.03); sh.lineTo(0, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.09, bevelEnabled: false, curveSegments: 2 });
+  g.translate(0, 0, -0.045); g.rotateY(-PI / 2); // extrusion width along x, profile along z
+
+
+  return g;
+}
+
+// ---- walls with openings ----
+function wallGeo(x0, x1, y0, y1, depth, holes = []) {
+  const s = new THREE.Shape(); s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0);
+  for (const h of holes) {
+    const p = new THREE.Path();
+    if (h.arch) { const r = (h.x1 - h.x0) / 2; p.moveTo(h.x0, h.y0); p.lineTo(h.x1, h.y0); p.lineTo(h.x1, h.y1 - r); p.absarc((h.x0 + h.x1) / 2, h.y1 - r, r, 0, PI, false); p.lineTo(h.x0, h.y0); }
+    else { p.moveTo(h.x0, h.y0); p.lineTo(h.x1, h.y0); p.lineTo(h.x1, h.y1); p.lineTo(h.x0, h.y1); p.lineTo(h.x0, h.y0); }
+    s.holes.push(p);
+  }
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 20 });
+}
+// jagged-top ruin wall along segment (world coords inside current XF), base at y0
+function ruinWallGeo(len, hMax, thick, seed, opt = {}) {
+  const r = mulberry32(seed); const s = new THREE.Shape();
+  const hMin = opt.hMin ?? hMax * 0.35;
+  s.moveTo(0, -0.6); s.lineTo(len, -0.6);
+  const steps = Math.max(3, Math.floor(len / 0.6));
+  let h = lerp(hMin, hMax, r());
+  const pts = [];
+  for (let i = steps; i >= 0; i--) {
+    const x = len * i / steps;
+    if (r() < 0.35) h = clamp(h + (r() - 0.5) * hMax * 0.5, hMin, hMax);
+    pts.push([x, h + (r() - 0.5) * 0.12]);
+    if (r() < 0.25 && i > 0) pts.push([x - len / steps * 0.02, clamp(h + (r() - 0.5) * hMax * 0.4, hMin, hMax)]);
+  }
+  if (opt.fullEnds) { pts[0][1] = hMax; pts[pts.length - 1][1] = hMax; }
+  pts.forEach(p => s.lineTo(p[0], p[1]));
+  s.lineTo(0, -0.6);
+  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1, curveSegments: 2 });
+  g.translate(0, 0, -thick / 2);
+  return g;
+}
+function ruinWall(x0, z0, x1, z1, y0, hMax, thick, mat, seed, opt) {
+  const len = Math.hypot(x1 - x0, z1 - z0); const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+  addGeo(ruinWallGeo(len, hMax, thick, seed, opt), mat, mat4(x0, y0, z0, yaw));
+}
+
+/* ---------------------------------------------------------------------
+   COLUMN ORDERS (unit radius R=1 at the shaft foot)
+   --------------------------------------------------------------------- */
+function shaftGeo(fluted, flutes = 24) {
+  const rs = fluted ? flutes * 8 : 40; const ys = [0, 0.008, 0.02, 0.04, 0.1, 0.2, 0.33, 0.45, 0.6, 0.75, 0.88, 0.95, 0.975, 0.99, 1];
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j < ys.length; j++) {
+    const t = ys[j]; const r = 1 - 0.14 * Math.pow(t, 1.5) + 0.012 * Math.sin(PI * t);
+    const fade = smooth(0.0, 0.035, t) * (1 - smooth(0.955, 0.99, t));
+    for (let i = 0; i <= rs; i++) {
+      const th = i / rs * TAU; let rr = r;
+      if (fluted) { const per = TAU / flutes; const u = ((th % per) / per - 0.5) * 2; const w = 0.8; if (Math.abs(u) < w) rr -= 0.075 * Math.sqrt(1 - (u / w) ** 2) * fade; }
+      pos.push(Math.cos(th) * rr, t, Math.sin(th) * rr); uv.push(i / rs, t);
+    }
+  }
+  for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < rs; i++) { const a = j * (rs + 1) + i, b = a + rs + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const cap = new THREE.CircleGeometry(0.87, 32); cap.rotateX(-PI / 2); cap.translate(0, 1, 0);
+  return mergeGeometries([prepGeo(g), prepGeo(cap)]);
+}
+function breakTopGeo() { // jagged fracture surface for broken shafts, unit radius
+  const g = new THREE.CircleGeometry(1, 28, 0, TAU); const p = g.attributes.position; const r = mulberry32(5);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const d = Math.hypot(x, y); p.setZ(i, (Noise2(x * 2.2, y * 2.2) * 0.22 + x * 0.12 + 0.12) * (1 - d * 0.6) + (r() - 0.5) * 0.04); }
+  g.rotateX(-PI / 2); g.computeVertexNormals();
+  const rim = new THREE.CylinderGeometry(1, 1, 0.25, 28, 1, true); rim.translate(0, 0.0, 0);
+  return mergeGeometries([prepGeo(g), prepGeo(rim)]);
+}
+function latheProfile(pts, seg = 40) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
+function atticBaseGeo() { // height 0.62
+  const pts = [[0, 0], [1.42, 0], ...curve(1.42, 0, 1.42, 0.2, 'torus', 8).map(p => [p[0], p[1]]), [1.3, 0.21], [1.3, 0.23],
+  [1.18, 0.26], [1.12, 0.33], [1.18, 0.39], [1.25, 0.4], ...curve(1.25, 0.4, 1.25, 0.55, 'torus', 7).map(p => [p[0], p[1]]), [1.08, 0.56], [1.06, 0.6], [1.0, 0.62], [0, 0.62]];
+  return latheProfile(pts, 44);
+}
+function leafGeo(w, h, curl, lobes = 5) {
+  const nu = 7, nv = 10; const pos = [], idx = [];
+  for (let j = 0; j <= nv; j++) {
+    const v = j / nv; const wv = w * (0.45 + 0.55 * Math.sin(PI * Math.min(v * 1.05, 1) * 0.92)) * (1 + 0.16 * Math.abs(Math.sin(v * PI * lobes)));
+    for (let i = 0; i <= nu; i++) {
+      const u = i / nu * 2 - 1;
+      let x = u * wv / 2, y = v * h, z = curl * h * Math.pow(v, 2.4) + w * 0.18 * u * u - 0.02 * w * Math.exp(-u * u * 30);
+      if (v > 0.72) { const a = (v - 0.72) / 0.28 * 1.9; z += Math.sin(a) * h * 0.13; y -= (1 - Math.cos(a)) * h * 0.16; }
+      pos.push(x, y, z);
+    }
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
+function voluteGeo(R0, turns, tube, plane = 'xy') {
+  const pts = [];
+  for (let a = 0; a <= turns * TAU; a += 0.18) { const r = R0 * (1 - a / (turns * TAU * 1.15)); pts.push(V3(Math.cos(a) * r, Math.sin(a) * r, a * 0.004)); }
+  const c = new THREE.CatmullRomCurve3(pts);
+  return new THREE.TubeGeometry(c, Math.floor(pts.length * 1.2), tube, 5, false);
+}
+function abacusGeo(half, thick, concave) {
+  const s = new THREE.Shape(); const c = [[half, half], [-half, half], [-half, -half], [half, -half]];
+  s.moveTo(half, -half);
+  for (let k = 0; k < 4; k++) { const [x0, y0] = k === 0 ? [half, -half] : c[k - 1]; const [x1, y1] = c[k]; const mx = (x0 + x1) / 2, my = (y0 + y1) / 2; s.quadraticCurveTo(mx * (1 - concave), my * (1 - concave), x1, y1); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.15, bevelSize: thick * 0.12, bevelSegments: 2, curveSegments: 10 });
+  g.rotateX(-PI / 2); return g;
+}
+// Corinthian capital for unit shaft (neck radius 0.86), height 2.3
+function corinthianGeo() {
+  const parts = []; const r = 0.86, H = 2.3;
+  const ring = new THREE.TorusGeometry(r * 1.03, 0.07, 8, 40); ring.rotateX(PI / 2); ring.translate(0, 0.06, 0); parts.push(ring);
+  parts.push(latheProfile([[0, 0.1], [r, 0.1], [r * 1.0, 0.4], [r * 1.12, 1.6], [r * 1.22, 1.9], [r * 1.25, 1.95], [0, 1.95]], 36));
+  const L1 = leafGeo(0.78, 0.95, 0.42), L2 = leafGeo(0.82, 1.45, 0.38, 6), L3 = leafGeo(0.5, 0.7, 0.55, 3);
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * TAU;
+    const g1 = L1.clone(); g1.rotateX(-0.08); g1.translate(0, 0.1, r * 0.98); g1.rotateY(a); parts.push(g1);
+    const g2 = L2.clone(); g2.rotateX(-0.05); g2.translate(0, 0.35, r * 0.96); g2.rotateY(a + PI / 8); parts.push(g2);
+  }
+  for (let k = 0; k < 4; k++) { // caulicoli + volutes
+    const a = k / 4 * TAU + PI / 4;
+    const cl = L3.clone(); cl.translate(0, 1.15, r * 1.05); cl.rotateY(a + PI / 8); parts.push(cl.clone());
+    const cl2 = L3.clone(); cl2.translate(0, 1.15, r * 1.05); cl2.rotateY(a - PI / 8); parts.push(cl2);
+    const v = voluteGeo(0.2, 1.6, 0.045); v.rotateY(PI / 2); v.translate(0, 1.78, r * 1.48); v.rotateY(a); parts.push(v);
+    const h = voluteGeo(0.12, 1.4, 0.035); h.scale(-1, 1, 1); h.translate(0.12, 1.75, r * 1.22); h.rotateY(a + PI / 4); parts.push(h);
+    const h2 = voluteGeo(0.12, 1.4, 0.035); h2.translate(-0.12, 1.75, r * 1.22); h2.rotateY(a + PI / 4); parts.push(h2);
+    const fl = new THREE.SphereGeometry(0.1, 8, 6); fl.scale(1, 1, 0.6); fl.translate(0, 2.12, r * 1.36); fl.rotateY(a + PI / 4); parts.push(fl);
+  }
+  const ab = abacusGeo(r * 1.72, 0.26, 0.22); ab.translate(0, 1.95, 0); parts.push(ab);
+  return mergeGeometries(parts.map(prepGeo));
+}
+function simpleCapGeo() {
+  const parts = []; const r = 0.86;
+  parts.push(latheProfile([[0, 0], [r * 1.05, 0], [r * 1.08, 0.12], [r, 0.18], [r * 1.05, 0.5], [r * 1.18, 1.2], [r * 1.35, 1.55], [r * 1.38, 1.7], [0, 1.7]], 24));
+  for (let k = 0; k < 8; k++) { const b = new THREE.SphereGeometry(0.32, 6, 5); b.scale(1, 1.6, 0.6); b.translate(0, 0.7, r * 1.0); b.rotateY(k / 8 * TAU); parts.push(b); const c = new THREE.SphereGeometry(0.26, 6, 5); c.scale(1, 1.5, 0.6); c.translate(0, 1.25, r * 1.18); c.rotateY(k / 8 * TAU + PI / 8); parts.push(c); }
+  const ab = abacusGeo(r * 1.65, 0.24, 0.2); ab.translate(0, 1.7, 0); parts.push(ab);
+  return mergeGeometries(parts.map(prepGeo));
+}
+function ionicGeo() {
+  const parts = []; const r = 0.86;
+  parts.push(latheProfile([[0, 0], [r * 1.02, 0], [r * 1.06, 0.06], [r * 1.0, 0.12], [r * 1.25, 0.32], [r * 1.18, 0.45], [0, 0.45]], 28));
+  const bal = new THREE.CylinderGeometry(0.42, 0.42, 2.0, 16); bal.rotateX(PI / 2); bal.scale(1, 1, 1); bal.translate(0, 0.42, 0);
+  for (const sx of [-1, 1]) {
+    const c = new THREE.CylinderGeometry(0.46, 0.46, 1.9, 20); c.rotateX(PI / 2); c.translate(sx * 1.18, 0.3, 0); parts.push(c);
+    for (const sz of [-1, 1]) { const v = voluteGeo(0.42, 2.2, 0.05); v.translate(sx * 1.18, 0.3, sz * 0.96); parts.push(v); }
+  }
+  const top = new THREE.BoxGeometry(2.6, 0.2, 1.9); top.translate(0, 0.78, 0); parts.push(top);
+  const ab = new THREE.BoxGeometry(2.45, 0.14, 2.0); ab.translate(0, 0.95, 0); parts.push(ab);
+  return mergeGeometries(parts.map(prepGeo));
+}
+const COLGEO = {};
+function colGeos() {
+  if (COLGEO.ok) return COLGEO;
+  COLGEO.fluted = shaftGeo(true); COLGEO.plain = shaftGeo(false); COLGEO.brk = breakTopGeo();
+  COLGEO.base = atticBaseGeo(); COLGEO.cor = corinthianGeo(); COLGEO.simple = simpleCapGeo(); COLGEO.ionic = ionicGeo();
+  COLGEO.plinth = new RoundedBoxGeometry(1, 1, 1, 1, 0.03); COLGEO.ok = true; return COLGEO;
+}
+const CAPH = { cor: 2.3, simple: 1.94, ionic: 1.02 };
+/** place a column. y = bottom of plinth. returns top y. */
+function column(x, y, z, o) {
+  const G = colGeos(); const Rr = o.R; const mat = o.mat || M.marble; let yy = y; const ry = o.ry ?? R(0, TAU);
+  const col = o.tint || stoneTint(0.1);
+  if (o.plinth !== false) { inst('plinth', G.plinth, mat).add(mat4(x, yy + 0.18 * Rr, z, o.pry ?? 0, 2.9 * Rr, 0.36 * Rr, 2.9 * Rr), col); yy += 0.36 * Rr; }
+  if (o.base !== false) { inst('base', G.base, M.marble).add(mat4(x, yy, z, ry, Rr, Rr, Rr), col); yy += 0.62 * Rr; }
+  const full = o.H; const h = o.broken ? full * o.broken : full;
+  const shaftMat = o.shaftMat || mat;
+  const lean = o.lean || 0;
+  inst(o.fluted ? 'shaftF' : 'shaftP', o.fluted ? G.fluted : G.plain, shaftMat).add(mat4(x, yy, z, ry, Rr, h, Rr, lean, lean * 0.5), col);
+  if (o.broken) {
+    const rTop = 1 - 0.14 * Math.pow(o.broken, 1.5);
+    inst('brk', G.brk, shaftMat).add(mat4(x + Math.sin(lean * 0.5) * 0, yy + h, z, R(0, TAU), Rr * rTop * (o.fluted ? 0.93 : 0.99), Rr, Rr * rTop * (o.fluted ? 0.93 : 0.99), lean, lean * 0.5), col);
+    return yy + h;
+  }
+  if (o.cap) { inst('cap_' + o.cap, G[o.cap], o.cap === 'cor' ? M.marbleCap : M.marble).add(mat4(x, yy + h, z, o.capRy ?? (PI / 4 + (o.pry ?? 0) - PI / 4), Rr, Rr, Rr), col); return yy + h + CAPH[o.cap] * Rr; }
+  return yy + h;
+}
+function colHeight(R_, H_, cap, plinth = true) { return (plinth ? 0.36 * R_ : 0) + 0.62 * R_ + H_ + (cap ? CAPH[cap] * R_ : 0); }
+// fallen drum lying on ground
+function fallenDrum(x, y, z, Rr, len, fluted = true, mat = M.marble) {
+  const G = colGeos(); const yaw = R(0, TAU);
+  inst(fluted ? 'shaftF' : 'shaftP', fluted ? G.fluted : G.plain, mat).add(mat4(x, y + Rr * 0.92, z, yaw, Rr, len, Rr, 0, PI / 2 + R(-0.05, 0.05)), stoneTint(0.12));
+}
+
+// pedestal (statue base / column pedestal) — moulded base and crown
+function pedestalGeo(w, h, d) {
+  const parts = [];
+  const core = new THREE.BoxGeometry(w, h * 0.72, d); core.translate(0, h * 0.14 + h * 0.36, 0); parts.push(core);
+  const path = [V3(-w / 2, 0, -d / 2), V3(-w / 2, 0, d / 2), V3(w / 2, 0, d / 2), V3(w / 2, 0, -d / 2)];
+  const k = Math.min(w, d) * 0.12;
+  const baseP = [[0, 0], [k, 0], [k, h * 0.05], ...curve(k, h * 0.05, k * 0.25, h * 0.12, 'cyma', 4), [0, h * 0.14]];
+  const crownP = [[0, h * 0.86], ...curve(0, h * 0.86, k * 0.6, h * 0.93, 'ovolo', 4), [k * 0.8, h * 0.94], [k * 0.8, h], [0, h]];
+  parts.push(sweepGeo(baseP, path, V3(0, 1, 0), 'wall', { closed: true }));
+  parts.push(sweepGeo(crownP, path, V3(0, 1, 0), 'wall', { closed: true }));
+  const top = new THREE.BoxGeometry(w + k * 1.6, 0.01, d + k * 1.6); top.translate(0, h, 0); parts.push(top);
+  return mergeGeometries(parts.map(prepGeo));
+}
+
+// draped standing statue (≈ 2.0 m) — lathe body with drapery folds
+function statueGeo(seed) {
+  const r = mulberry32(seed); const parts = [];
+  const prof = [[0.0, 0], [0.27, 0], [0.30, 0.05], [0.27, 0.15], [0.25, 0.5], [0.23, 0.85], [0.21, 1.0], [0.185, 1.12], [0.20, 1.3], [0.22, 1.45], [0.20, 1.55], [0.11, 1.62], [0.065, 1.66], [0.06, 1.7], [0, 1.7]];
+  const body = latheProfile(prof, 48); const p = body.attributes.position;
+  const ph = r() * 6;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const th = Math.atan2(z, x); const t = y / 1.7;
+    const fold = (Math.sin(th * 11 + ph + Math.sin(y * 3) * 0.8) * 0.5 + Math.sin(th * 23 + y * 2) * 0.2) * 0.022 * (1 - smooth(0.6, 0.9, t)) * (t < 0.05 ? t / 0.05 : 1);
+    const k = 1 + fold / Math.max(0.05, Math.hypot(x, z));
+    x *= k * 1.12; z *= k * 0.78;
+    x += Math.sin(t * PI) * 0.04; // contrapposto sway
+    p.setXYZ(i, x, y, z);
+  }
+  body.computeVertexNormals(); parts.push(body);
+  const head = new THREE.SphereGeometry(0.105, 20, 16); head.scale(0.9, 1.15, 1); head.translate(0.01, 1.81, 0.01); parts.push(head);
+  const hair = new THREE.SphereGeometry(0.11, 16, 12, 0, TAU, 0, PI * 0.55); hair.translate(0.01, 1.82, -0.01); parts.push(hair);
+  for (const s of [-1, 1]) {
+    const up = new THREE.CylinderGeometry(0.055, 0.05, 0.38, 10); up.translate(0, -0.19, 0); up.rotateZ(s * 0.12); up.translate(s * 0.235, 1.53, 0); parts.push(up);
+    const fo = new THREE.CylinderGeometry(0.045, 0.038, 0.34, 10); fo.translate(0, -0.17, 0); fo.rotateX(s > 0 ? -1.1 : -0.2); fo.translate(s * 0.27, 1.17, 0.02); parts.push(fo);
+  }
+  const scroll = new THREE.CylinderGeometry(0.04, 0.04, 0.28, 10); scroll.rotateZ(PI / 2); scroll.translate(0.22, 1.08, 0.3); parts.push(scroll);
+  const mantle = new THREE.TorusGeometry(0.2, 0.035, 6, 20, PI); mantle.rotateZ(-0.6); mantle.translate(0.0, 1.3, 0.13); parts.push(mantle);
+  return mergeGeometries(parts.map(prepGeo));
+}
+
+/* =====================================================================
+   TERRAIN — the valley between Panayır Dağı and Bülbül Dağı
+   ===================================================================== */
+function densePath(pts, step = 2) {
+  if (pts.length === 2) { const a = V3(...pts[0]), b = V3(...pts[1]); const n = Math.ceil(a.distanceTo(b) / step); return [...Array(n + 1)].map((_, i) => a.clone().lerp(b, i / n)); }
+  const c = new THREE.CatmullRomCurve3(pts.map(p => V3(...p)), false, 'centripetal');
+  const n = Math.ceil(c.getLength() / step); return c.getSpacedPoints(n);
+}
+function makePath(pts, w, fall, off = -0.08) {
+  const P = densePath(pts); const cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; P.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); });
+  const m = w + fall + 2; return { P, cum, w, fall, off, len: cum[cum.length - 1], bb: [x0 - m, x1 + m, z0 - m, z1 + m] };
+}
+function pathInfo(path, x, z) {
+  const P = path.P; let best = 1e9, bh = 0, bs = 0, bi = 0, side = 0;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1]; const dx = b.x - a.x, dz = b.z - a.z; const L2 = dx * dx + dz * dz;
+    let t = ((x - a.x) * dx + (z - a.z) * dz) / L2; t = clamp(t, 0, 1);
+    const px = a.x + dx * t, pz = a.z + dz * t; const d = Math.hypot(x - px, z - pz);
+    if (d < best) { best = d; bh = a.y + (b.y - a.y) * t; bs = path.cum[i] + Math.sqrt(L2) * t; bi = i; side = Math.sign(dx * (z - a.z) - dz * (x - a.x)); }
+  }
+  return { d: best, h: bh, s: bs, i: bi, side };
+}
+// sample position / tangent / normal on a path at arc length s
+function pathAt(path, s) {
+  s = clamp(s, 0, path.len); let i = 0; while (i < path.cum.length - 2 && path.cum[i + 1] < s) i++;
+  const a = path.P[i], b = path.P[i + 1]; const t = (s - path.cum[i]) / (path.cum[i + 1] - path.cum[i] || 1);
+  const p = a.clone().lerp(b, t); const tan = V3(b.x - a.x, 0, b.z - a.z).normalize();
+  const nrm = V3(-tan.z, 0, tan.x); // left-hand normal (+90°)
+  const slope = (b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z));
+  return { p, tan, nrm, slope };
+}
+
+const CURETES = makePath([[31, 0, 12], [88, 5.6, 27], [150, 12.2, 42], [228, 20.5, 58]], 9, 16, -0.08);
+const MARBLE = makePath([[24, 0, -25], [41, 0.4, -140], [59, 1.0, -290], [70, 1.5, -425]], 8, 16, -0.08);
+const ARCADIAN = makePath([[70, 1.5, -468], [-640, 0.0, -468]], 9.5, 20, -0.08);
+const PATHS = [CURETES, MARBLE, ARCADIAN];
+const TH = { cx: 96, cz: -462, y0: 1.6, half: 100 * PI / 180 };
+// theatre rows
+const TH_ROWS = (() => {
+  const rows = []; let r = 14.6, y = TH.y0;
+  const tiers = [[26, 0.42, 0.78], [20, 0.42, 0.78], [18, 0.42, 0.78]];
+  tiers.forEach(([n, rise, tread], ti) => {
+    for (let i = 0; i < n; i++) { y += rise; rows.push({ r0: r, r1: r + tread, y, tier: ti, i }); r += tread; }
+    if (ti < 2) { rows.push({ r0: r, r1: r + 2.0, y: y + 0.12, tier: ti, dia: true }); y += 0.12; r += 2.0; }
+  });
+  return rows;
+})();
+const TH_RMAX = TH_ROWS[TH_ROWS.length - 1].r1, TH_TOP = TH_ROWS[TH_ROWS.length - 1].y;
+function cavApprox(r) {
+  if (r <= TH_ROWS[0].r0) return TH.y0;
+  for (const row of TH_ROWS) if (r < row.r1) return row.y;
+  return TH_TOP;
+}
+
+function baseHills(x, z) {
+  let h = 0;
+  h += 115 * Math.exp(-(((x - 380) / 200) ** 2 + ((z + 470) / 210) ** 2));
+  h += 70 * Math.exp(-(((x - 420) / 260) ** 2 + ((z + 760) / 260) ** 2));
+  h += 165 * Math.exp(-(((x - 170) / 340) ** 2 + ((z - 335) / 165) ** 2));
+  h += 70 * Math.exp(-(((x + 120) / 200) ** 2 + ((z - 400) / 150) ** 2));
+  h += 26 * smooth(-60, 460, x) * smooth(-700, -200, z) * (1 - smooth(200, 600, z));
+  const n = fbm2(x * 0.0032, z * 0.0032, 5);
+  h += n * 42 * smooth(-350, 150, x) * (1 - 0.75 * Math.exp(-(((x - 120) / 170) ** 2 + ((z + 462) / 170) ** 2))) + fbm2(x * 0.018, z * 0.018, 3) * 4.5 + fbm2(x * 0.08, z * 0.08, 2) * 0.7;
+  const west = smooth(-120, -620, x) * (1 - smooth(120, 520, z));
+  h = lerp(h, -1.2 + fbm2(x * 0.008, z * 0.008, 3) * 1.6, west * 0.92);
+  const dx = x - 40, dz = z + 180, d = Math.hypot(dx, dz);
+  const sea = smooth(-0.2, -0.85, dx / Math.max(d, 1));
+  const ring = smooth(1300, 3000, d);
+  h += ring * (240 + fbm2(x * 0.0011 + 4, z * 0.0011, 5) * 330) * (1 - 0.92 * sea);
+  h -= smooth(2300, 3300, d) * sea * 9;
+  return h;
+}
+// height of the ground and "site" weight (0..1) used to compact / dust the soil around the ruins
+function siteH(x, z) {
+  let h = baseHills(x, z), site = 0;
+  const rx = Math.max(-128 - x, 0, x - 38), rz = Math.max(-142 - z, 0, z - 28);
+  const wr = 1 - smooth(0, 30, Math.hypot(rx, rz)); h = lerp(h, -0.1, wr); site = Math.max(site, wr);
+  for (const P of PATHS) {
+    if (x < P.bb[0] || x > P.bb[1] || z < P.bb[2] || z > P.bb[3]) continue;
+    const pi = pathInfo(P, x, z); const w = 1 - smooth(P.w, P.w + P.fall, pi.d);
+    if (w > 0) { h = lerp(h, pi.h + P.off, w); site = Math.max(site, w); }
+  }
+  // theatre: orchestra, stage and cavea cut into Panayır
+  const dx = x - TH.cx, dz = z - TH.cz, r = Math.hypot(dx, dz), th = Math.atan2(dz, dx);
+  const wo = 1 - smooth(16, 34, Math.hypot(Math.max(0, dx + 0), dz) * (dx < 0 ? 1 : 2.4) - 0);
+  if (r < 130) {
+    const wd = 1 - smooth(28, 44, Math.hypot(Math.min(0, dx + 6) * 0.7, dz));
+    h = lerp(h, TH.y0 - 0.1, Math.max(0, wd)); site = Math.max(site, wd);
+    const ang = Math.abs(th);
+    if (dx > -34) {
+      const outS = smooth(TH.half, TH.half + 0.3, ang);
+      let tgt;
+      if (r < TH_ROWS[0].r0) tgt = TH.y0 - 0.1;
+      else if (r < TH_RMAX + 0.5) tgt = cavApprox(r) - 0.55 - outS * (3 + r * 0.12);
+      else tgt = TH_TOP + 0.3 + (r - TH_RMAX) * 0.3 - outS * 10;
+      const w = (1 - smooth(85, 210, r)) * (1 - smooth(TH.half + 0.3, TH.half + 1.5, ang)) * smooth(-34, -20, dx);
+      h = lerp(h, tgt, w); if (r < TH_RMAX && ang < TH.half) site = Math.max(site, 0.5);
+    }
+  }
+  return [h, site];
+}
+const groundY = (x, z) => siteH(x, z)[0];
+
+function buildTerrain() {
+  const N = QUALITY === 'low' ? 380 : 640, S = 3600, CX = 40, CZ = -190;
+  const f = (u) => S * (0.075 * u + 0.925 * Math.sign(u) * Math.abs(u) ** 3);
+  const pos = new Float32Array((N + 1) * (N + 1) * 3), dat = new Float32Array((N + 1) * (N + 1) * 3), idx = [];
+  let k = 0;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = CX + f(i / N * 2 - 1), z = CZ + f(j / N * 2 - 1); const [h, s] = siteH(x, z);
+    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; dat[k * 3] = s; k++;
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aData', new THREE.BufferAttribute(dat, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((N + 1) * (N + 1) * 2), 2));
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  const mat = makeMat('ground', { data: true, key: 'ground', bump: 1.0 });
+  const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = true; scene.add(mesh);
+  // distant Aegean (the silted harbour now lies kilometres inland)
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 12000), new THREE.MeshStandardMaterial({ color: 0x1d3a4a, roughness: 0.18, metalness: 0.0 }));
+  sea.rotation.x = -PI / 2; sea.position.set(-6200, -4.2, -200); scene.add(sea);
+}
+
+/* =====================================================================
+   LIBRARY OF CELSUS (AD 117)  — built in local frame: facade faces +z,
+   spans x ∈ [-10.6, 10.6]; group rotated to face east.
+   ===================================================================== */
+function buildLibrary() {
+  pushXF(mat4(0, 0, 0, PI / 2));
+  const up = V3(0, 1, 0);
+  const Wd = 10.6;
+  // ---- podium & nine steps ----
+  const nSteps = 9, rise = 0.178, tread = 0.38;
+  const yPod = nSteps * rise; // 1.6
+  for (let i = 0; i < nSteps; i++) {
+    const z0 = 2.6 + (nSteps - 1 - i) * tread, y1 = (i + 1) * rise;
+    // individual step blocks for realism
+    let x = -Wd - 0.2 - (nSteps - i) * 0.0; const xEnd = Wd + 0.2;
+    while (x < xEnd) {
+      const w = Math.min(R(1.2, 2.1), xEnd - x);
+      inst('stepblk', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.025), M.marble).add(mat4(x + w / 2, y1 - rise / 2 - 0.02, z0 + tread / 2 + R(-0.01, 0.01) - 0.2, R(-0.004, 0.004), w - 0.012, rise + 0.04, tread + 0.4), stoneTint(0.1));
+      x += w;
+    }
+  }
+  boxG(-Wd - 0.2, Wd + 0.2, -0.3, yPod, -22, 2.6, M.marble);
+  // ---- back wall (two skins so niches can be recessed) ----
+  const yTop = 17.0;
+  const doors = [{ x0: -1.3, x1: 1.3, y0: yPod, y1: 7.5 }, { x0: -6.75, x1: -4.75, y0: yPod, y1: 6.5 }, { x0: 4.75, x1: 6.75, y0: yPod, y1: 6.5 }];
+  const wins = [{ x0: -1.25, x1: 1.25, y0: 13.0, y1: 15.6 }, { x0: -6.6, x1: -4.9, y0: 13.0, y1: 15.2 }, { x0: 4.9, x1: 6.6, y0: 13.0, y1: 15.2 }];
+  const pairs = [-8.6, -2.9, 2.9, 8.6];
+  const niches = pairs.map(xc => ({ x0: xc - 0.55, x1: xc + 0.55, y0: 2.85, y1: 6.25, arch: false }));
+  addGeo(wallGeo(-Wd, Wd, yPod, yTop, 0.55, [...doors, ...wins, ...niches]), M.marbleWarm, mat4(0, 0, -0.55));
+  addGeo(wallGeo(-Wd, Wd, yPod, yTop - 0.3, 0.9, [...doors, ...wins]), M.marbleWarm, mat4(0, 0, -1.45));
+  // ashlar coursing on the wall — thin horizontal joints as slightly recessed bands
+  // door frames: three fasciae + cymatium, around each doorway
+  for (const d of doors) {
+    const path = [V3(d.x0, d.y0, 0), V3(d.x0, d.y1, 0), V3(d.x1, d.y1, 0), V3(d.x1, d.y0, 0)];
+    const sc = d.x1 - d.x0 > 2.2 ? 1.25 : 1;
+    const prof = [[0, 0], [0.05, 0], [0.05, 0.12 * sc], [0.08, 0.12 * sc], [0.08, 0.26 * sc], [0.11, 0.27 * sc], ...curve(0.11, 0.27 * sc, 0.16, 0.36 * sc, 'cyma', 4), [0.16, 0.42 * sc], [0, 0.42 * sc]];
+    addGeo(sweepGeo(prof, path, V3(0, 0, 1), 'rake'), M.marble);
+    // lintel cornice above door
+    const cy = d.y1 + 0.42 * sc; const lp = [[0, 0], [0.06, 0], ...curve(0.06, 0, 0.14, 0.12, 'ovolo', 3), [0.3, 0.14], [0.3, 0.26], ...curve(0.3, 0.26, 0.38, 0.38, 'cyma', 4), [0.38, 0.4], [0, 0.4]];
+    addGeo(sweepGeo(lp, [V3(d.x0 - 0.55 * sc, cy, 0), V3(d.x0 - 0.55 * sc, cy, 0.38), V3(d.x1 + 0.55 * sc, cy, 0.38), V3(d.x1 + 0.55 * sc, cy, 0)], up, 'wall'), M.marble);
+    boxG(d.x0 - 0.42 * sc, d.x1 + 0.42 * sc, d.y1 + 0.42 * sc - 0.001, cy + 0.001, 0, 0.06, M.frieze);
+    // threshold
+    boxG(d.x0 - 0.1, d.x1 + 0.1, yPod - 0.05, yPod + 0.12, -1.45, 0.2, M.marble, 0.02);
+  }
+  for (const wv of wins) {
+    const path = [V3(wv.x0, wv.y0, 0), V3(wv.x0, wv.y1, 0), V3(wv.x1, wv.y1, 0), V3(wv.x1, wv.y0, 0), V3(wv.x0, wv.y0, 0)];
+    addGeo(sweepGeo([[0, 0], [0.04, 0], [0.04, 0.1], [0.07, 0.11], [0.07, 0.24], [0, 0.24]], path, V3(0, 0, 1), 'rake'), M.marble);
+  }
+  // ---- lower order: pedestals, paired columns, statues ----
+  const pedH = 1.25, pedTop = yPod + pedH; const colR = 0.34, shaftH = 4.75;
+  const lowColTop = pedTop + colHeight(colR, shaftH, 'cor');
+  const virtues = [['ΣΟΦΙΑ', 'ΚΕΛΣΟΥ'], ['ΕΠΙΣΤΗΜΗ', 'ΚΕΛΣΟΥ'], ['ΕΝΝΟΙΑ', 'ΚΕΛΣΟΥ'], ['ΑΡΕΤΗ', 'ΚΕΛΣΟΥ']];
+  const ped = [
+    ['TI · IVLIO · CELSO', 'POLEMAEANO · COS', 'PROCOS · ASIAE'],
+    ['TI · IVLIVS · AQVILA', 'POLEMAEANVS · COS', 'PATRI · SVO'],
+    ['ΤΙ · ΙΟΥΛΙΟΝ · ΚΕΛΣΟΝ', 'ΠΟΛΕΜΑΙΑΝΟΝ', 'ΥΠΑΤΟΝ'],
+    ['ΑΝΘΥΠΑΤΟΝ · ΑΣΙΑΣ', 'ΤΙ · ΙΟΥΛΙΟΣ · ΑΚΥΛΑΣ', 'ΑΝΕΣΤΗΣΕΝ'],
+  ];
+  const statue = new Inst(statueGeo(3), M.marbleCool);
+  pairs.forEach((xc, i) => {
+    addGeo(pedestalGeo(2.7, pedH, 2.25), M.marble, mat4(xc, yPod, 1.125));
+    // inscription panel on pedestal die
+    const it = inscriptionTex(ped[i], 1024, 300);
+    const im = makeMat('marble', { map: it, bumpMap: it, bumpScale: -0.004, key: 'insc' });
+    addGeo(new THREE.PlaneGeometry(2.1, 0.62), im, mat4(xc, yPod + pedH * 0.5, 2.253));
+    for (const s of [-1, 1]) column(xc + s * 0.85, pedTop, 1.3, { R: colR, H: shaftH, fluted: false, cap: 'cor', ry: 0, pry: 0, capRy: 0, mat: M.marble });
+    // niche: statue on inscribed base
+    const sb = inscriptionTex(virtues[i], 512, 256);
+    const sm = makeMat('marble', { map: sb, bumpMap: sb, bumpScale: -0.003, key: 'insc2' });
+    addGeo(pedestalGeo(1.0, 0.42, 0.5), M.marble, mat4(xc, 2.85, -0.27));
+    addGeo(new THREE.PlaneGeometry(0.86, 0.22), sm, mat4(xc, 2.85 + 0.21, -0.016));
+    statue.add(mat4(xc, 3.27, -0.3, 0, 1.05, 1.05, 1.05), tint(0.95, 0.95, 0.96));
+    // niche frame & hood
+    addGeo(sweepGeo([[0, 0], [0.05, 0], [0.05, 0.08], [0.08, 0.09], [0.08, 0.16], [0, 0.16]], [V3(xc - 0.55, 2.85, 0), V3(xc - 0.55, 6.25, 0), V3(xc + 0.55, 6.25, 0), V3(xc + 0.55, 2.85, 0)], V3(0, 0, 1), 'rake'), M.marble);
+  });
+  // ---- lower entablature: one continuous mitred sweep across projections ----
+  const s1 = 0.74, E1 = entProfile(s1);
+  const pathL = [V3(-Wd, 0, 0)];
+  pairs.forEach(xc => { pathL.push(V3(xc - 1.3, 0, 0), V3(xc - 1.3, 0, 1.95), V3(xc + 1.3, 0, 1.95), V3(xc + 1.3, 0, 0)); });
+  pathL.push(V3(Wd, 0, 0));
+  const yE1 = lowColTop;
+  const off = (path, y) => path.map(p => V3(p.x, y, p.z));
+  addGeo(sweepGeo(E1.arch, off(pathL, yE1), up, 'wall', { caps: true }), M.marble);
+  addGeo(sweepGeo(E1.frieze, off(pathL, yE1), up, 'wall', { uScale: 1 / 1.6, vScale: 1 / (0.52 * s1), caps: true }), M.frieze);
+  addGeo(sweepGeo(E1.corn, off(pathL, yE1), up, 'wall', { caps: true }), M.marble);
+  cornOrnaments(off(pathL, yE1), s1, 0);
+  // soffits under projecting entablatures (ceiling coffers)
+  pairs.forEach(xc => boxG(xc - 1.3, xc + 1.3, yE1 - 0.05, yE1 + 0.02, 0, 1.95, M.marble));
+  const yU = yE1 + E1.H;
+  // ---- upper order: three aediculae with single columns on each side ----
+  const upPairs = [[-7.75, -3.75], [-2.05, 2.05], [3.75, 7.75]];
+  const uR = 0.27, uShaft = 3.75, uPed = 0.72;
+  const upTop = yU + uPed + colHeight(uR, uShaft, 'cor');
+  upPairs.forEach(([a, b], k) => {
+    for (const x of [a, b]) {
+      addGeo(pedestalGeo(0.92, uPed, 0.95), M.marble, mat4(x, yU, 1.3));
+      column(x, yU + uPed, 1.3, { R: uR, H: uShaft, fluted: true, cap: 'cor', capRy: 0, pry: 0, mat: M.marble, shaftMat: k === 1 ? M.marble : M.cipollino });
+    }
+  });
+  const s2 = 0.6, E2 = entProfile(s2);
+  const pathU = [V3(-Wd + 0.3, 0, 0)];
+  upPairs.forEach(([a, b]) => { pathU.push(V3(a - 0.5, 0, 0), V3(a - 0.5, 0, 1.85), V3(b + 0.5, 0, 1.85), V3(b + 0.5, 0, 0)); });
+  pathU.push(V3(Wd - 0.3, 0, 0));
+  addGeo(sweepGeo(E2.arch, off(pathU, upTop), up, 'wall', { caps: true }), M.marble);
+  addGeo(sweepGeo(E2.frieze, off(pathU, upTop), up, 'wall', { uScale: 1 / 1.3, vScale: 1 / (0.52 * s2), caps: true }), M.frieze);
+  addGeo(sweepGeo(E2.corn, off(pathU, upTop), up, 'wall', { caps: true }), M.marble);
+  cornOrnaments(off(pathU, upTop), s2, 0);
+  upPairs.forEach(([a, b]) => boxG(a - 0.5, b + 0.5, upTop - 0.05, upTop + 0.02, 0, 1.85, M.marble));
+  // ---- pediments over the upper aediculae (segmental centre, triangular sides) ----
+  const yP = upTop + E2.H;
+  upPairs.forEach(([a, b], k) => {
+    const x0 = a - 0.5 - 0.45, x1 = b + 0.5 + 0.45, cx = (x0 + x1) / 2, half = (x1 - x0) / 2, zf = 1.85 + 0.45;
+    let path;
+    if (k === 1) { // segmental
+      const rise = 1.25, Rr = (half * half + rise * rise) / (2 * rise), cyc = yP + rise - Rr; const a0 = Math.asin(half / Rr);
+      path = []; for (let i = 0; i <= 24; i++) { const t = -a0 + 2 * a0 * i / 24; path.push(V3(cx + Math.sin(t) * Rr, cyc + Math.cos(t) * Rr, zf - 0.6)); }
+      // tympanum
+      const sh = new THREE.Shape(); sh.moveTo(x0 + 0.4, yP); path.forEach(p => sh.lineTo(clamp(p.x, x0 + 0.4, x1 - 0.4), Math.max(yP, p.y - 0.1))); sh.lineTo(x1 - 0.4, yP);
+      addGeo(new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false }), M.marbleWarm, mat4(0, 0, zf - 1.95));
+    } else {
+      path = [V3(x0, yP, zf - 0.6), V3(cx, yP + 1.45, zf - 0.6), V3(x1, yP, zf - 0.6)];
+      const sh = new THREE.Shape(); sh.moveTo(x0 + 0.35, yP); sh.lineTo(cx, yP + 1.3); sh.lineTo(x1 - 0.35, yP); sh.lineTo(x0 + 0.35, yP);
+      addGeo(new THREE.ExtrudeGeometry(sh, { depth: 1.2, bevelEnabled: false }), M.marbleWarm, mat4(0, 0, zf - 1.95));
+    }
+    addGeo(sweepGeo(entProfile(0.62).rake.map(p => [p[0] * 1.0, p[1] * 1.0, p[2]]), path, V3(0, 0, 1), 'rake', { caps: true }), M.marble);
+    // acroteria
+    for (const p of [path[0], path[path.length - 1], path[Math.floor(path.length / 2)]]) { const g = new THREE.SphereGeometry(0.16, 10, 8); g.scale(1, 1.4, 0.7); addGeo(g, M.marble, mat4(p.x, p.y + 0.42, zf - 0.2)); }
+  });
+  // wall coping between pediments
+  boxG(-Wd, Wd, yTop - 0.02, yTop + 0.35, -1.5, 0.15, M.marble, 0.03);
+  // ---- side walls of the reading hall (ruined) & interior ----
+  for (const s of [-1, 1]) {
+    pushXF(mat4(s * (Wd - 0.6), yPod, -1.5, s > 0 ? PI / 2 : PI / 2));
+    addGeo(ruinWallGeo(19.5, 12, 1.2, 40 + s, { hMin: 5, fullEnds: false }), M.rubble, mat4(0, 0, 0, 0));
+    popXF();
+  }
+  pushXF(mat4(0, yPod, -21.4, 0));
+  addGeo(ruinWallGeo(20.4, 7.5, 1.4, 61, { hMin: 3 }), M.rubble, mat4(-10.2, 0, 0, 0));
+  popXF();
+  // apse niche on back wall
+  const apse = new THREE.CylinderGeometry(2.6, 2.6, 5.5, 24, 1, true, PI / 2, PI); addGeo(apse, M.rubble, mat4(0, yPod + 2.75, -20.6, PI));
+  // interior floor slabs & fallen pieces
+  for (let x = -9.4; x < 9.4; x += 1.2) for (let z = -20.3; z < -1.6; z += 1.2) if (chance(0.82)) inst('slab', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.02), M.marble).add(mat4(x + 0.6, yPod - 0.08 + R(-0.02, 0.01), z + 0.6, R(-0.03, 0.03), 1.17, 0.18, 1.17, R(-0.01, 0.01), R(-0.01, 0.01)), stoneTint(0.15));
+  for (let i = 0; i < 9; i++) fallenDrum(R(-8, 8), yPod, R(-19, -4), R(0.25, 0.36), R(0.6, 1.6), chance(0.5));
+  for (let i = 0; i < 14; i++) inst('blk', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.05), M.marble).add(mat4(R(-9, 9), yPod + 0.2, R(-20, -3), R(0, TAU), R(0.6, 1.5), R(0.35, 0.6), R(0.5, 1.0), R(-0.1, 0.1)), stoneTint(0.15));
+  // inner galleries: column stumps along the hall
+  for (let z = -18; z <= -4; z += 3.5) for (const x of [-7.6, 7.6]) column(x, yPod, z, { R: 0.3, H: 5, fluted: false, broken: R(0.15, 0.4), mat: M.marble });
+  popXF();
+
+  // ---- Gate of Mazaeus & Mithridates (4 BC) — triple-arched gate beside the library ----
+  pushXF(mat4(0, 0, 0, PI / 2));
+  pushXF(mat4(19.5, 0, 3.0, 0));
+  const gw = 14.5, gh = 10.2;
+  boxG(-gw / 2 - 0.3, gw / 2 + 0.3, -0.2, 0.5, -2.4, 1.2, M.marble, 0.02);
+  addGeo(wallGeo(-gw / 2, gw / 2, 0.5, gh, 2.6, [{ x0: -1.75, x1: 1.75, y0: 0.5, y1: 6.8, arch: true }, { x0: -5.9, x1: -3.4, y0: 0.5, y1: 5.2, arch: true }, { x0: 3.4, x1: 5.9, y0: 0.5, y1: 5.2, arch: true }]), M.marbleWarm, mat4(0, 0, -2.2));
+  for (const [cx, r] of [[0, 1.75], [-4.65, 1.25], [4.65, 1.25]]) {
+    const arch = []; for (let i = 0; i <= 20; i++) { const a = PI - PI * i / 20; arch.push(V3(cx + Math.cos(a) * r, (cx === 0 ? 6.8 - r : 5.2 - r) + Math.sin(a) * r, 0.4)); }
+    addGeo(sweepGeo([[0, 0], [0.05, 0], [0.05, 0.14], [0.09, 0.15], [0.09, 0.3], [0.13, 0.31], [0.13, 0.42], [0, 0.42]], arch, V3(0, 0, 1), 'rake'), M.marble);
+  }
+  // engaged pilasters + entablature + attic with dedicatory inscription
+  for (const x of [-7.05, -2.45, 2.45, 7.05]) { boxG(x - 0.32, x + 0.32, 0.5, 7.5, 0.4, 0.62, M.marble, 0.02); addGeo(pedestalGeo(0.8, 0.7, 0.4), M.marble, mat4(x, 0.5, 0.55)); }
+  const Eg = entProfile(0.62);
+  const gpath = [V3(-gw / 2 - 0.1, 7.5, -2.25), V3(-gw / 2 - 0.1, 7.5, 0.62), V3(gw / 2 + 0.1, 7.5, 0.62), V3(gw / 2 + 0.1, 7.5, -2.25)];
+  addGeo(sweepGeo(Eg.arch, gpath, up, 'wall', { caps: true }), M.marble);
+  addGeo(sweepGeo(Eg.frieze, gpath, up, 'wall', { uScale: 1 / 1.4, vScale: 1 / (0.52 * 0.62), caps: true }), M.frieze);
+  addGeo(sweepGeo(Eg.corn, gpath, up, 'wall', { caps: true }), M.marble);
+  cornOrnaments(gpath, 0.62, 0);
+  const atticY = 7.5 + Eg.H;
+  addGeo(ruinWallGeo(gw - 0.6, 2.2, 2.0, 7, { hMin: 1.0 }), M.marbleWarm, mat4(-gw / 2 + 0.3, atticY, -0.8));
+  const gi = inscriptionTex(['IMP · CAESARI · DIVI · F · AVGVSTO · PONTIFICI · MAXIMO', 'MAZAEVS · ET · MITHRIDATES · PATRONIS'], 2048, 200);
+  addGeo(new THREE.PlaneGeometry(8.5, 0.62), makeMat('marble', { map: gi, bumpMap: gi, bumpScale: -0.004, key: 'insc3' }), mat4(0, 7.5 + 0.55 * 0.62 + 0.15, 0.55 + 0.03 * 0.62));
+  popXF(); popXF();
+}
+
+/* =====================================================================
+   STREETS, SQUARES AND MONUMENTS
+   ===================================================================== */
+const slabTint = () => { const k = R(0.8, 1.0); const w = R(0.0, 0.07); return tint(k + w * 0.5, k, k - w); };
+const SLAB_GEO = () => new RoundedBoxGeometry(1, 1, 1, 1, 0.035);
+function paveAlong(path, s0, s1, half, opt = {}) {
+  const I = inst('pave', SLAB_GEO, opt.mat || M.marble);
+  let s = s0;
+  while (s < s1) {
+    const rowL = opt.rowL ? opt.rowL() : R(0.95, 1.75);
+    const A = pathAt(path, s + rowL / 2);
+    let x = -half;
+    while (x < half - 0.05) {
+      const w = Math.min(R(0.75, 1.9), half - x);
+      if (!chance(opt.missing ?? 0.015)) {
+        const c = A.p.clone().addScaledVector(A.nrm, x + w / 2);
+        const yaw = Math.atan2(A.tan.x, A.tan.z) + (opt.diag ? PI / 4 : 0);
+        const sunk = chance(0.08) ? R(-0.05, -0.01) : R(-0.012, 0.008);
+        I.add(mat4(c.x, A.p.y - 0.15 + sunk, c.z, yaw + R(-0.012, 0.012), (opt.diag ? Math.min(w, rowL) : w) - 0.022, 0.3, rowL - 0.022, -Math.atan(A.slope) + R(-0.01, 0.01), R(-0.01, 0.01)), slabTint());
+      }
+      x += w;
+    }
+    s += rowL;
+  }
+  // kerbs
+  for (const sd of [-1, 1]) {
+    for (let s2 = s0; s2 < s1; s2 += 1.6) {
+      const A = pathAt(path, s2 + 0.8); const c = A.p.clone().addScaledVector(A.nrm, sd * (half + 0.18));
+      inst('kerb', SLAB_GEO, M.marble).add(mat4(c.x, A.p.y - 0.12, c.z, Math.atan2(A.tan.x, A.tan.z) + R(-0.02, 0.02), 0.34, 0.42, 1.57, -Math.atan(A.slope)), slabTint());
+    }
+  }
+}
+function paveRect(x0, x1, z0, z1, y, opt = {}) {
+  const I = inst('pave', SLAB_GEO, opt.mat || M.marble);
+  for (let z = z0; z < z1;) {
+    const rl = Math.min(R(1.0, 1.8), z1 - z); let x = x0;
+    while (x < x1) {
+      const w = Math.min(R(0.9, 2.0), x1 - x);
+      if (!chance(opt.missing ?? 0.02)) I.add(mat4(x + w / 2, y - 0.15 + R(-0.015, 0.006), z + rl / 2, R(-0.01, 0.01), w - 0.022, 0.3, rl - 0.022, R(-0.01, 0.01), R(-0.01, 0.01)), slabTint());
+      x += w;
+    }
+    z += rl;
+  }
+}
+const yawOf = (v) => Math.atan2(v.x, v.z);
+function sideFrame(path, s, off) { const A = pathAt(path, s); const p = A.p.clone().addScaledVector(A.nrm, off); p.y = A.p.y; return { p, A }; }
+
+function scatterRubble(x, z, y, n, spread, opt = {}) {
+  for (let i = 0; i < n; i++) {
+    const px = x + R(-spread, spread), pz = z + R(-spread, spread); const py = (opt.y ?? groundY(px, pz));
+    const t = rnd();
+    if (t < 0.35) fallenDrum(px, py - 0.05, pz, R(0.25, 0.42), R(0.5, 1.6), chance(0.5), chance(0.15) ? M.granite : M.marble);
+    else if (t < 0.85) inst('blk', () => new RoundedBoxGeometry(1, 1, 1, 1, 0.05), M.marble).add(mat4(px, py + 0.1, pz, R(0, TAU), R(0.5, 1.6), R(0.3, 0.7), R(0.4, 1.0), R(-0.12, 0.12), R(-0.12, 0.12)), stoneTint(0.18));
+    else { const G = colGeos(); const s = R(0.28, 0.38); inst('cap_simple', G.simple, M.marble).add(mat4(px, py - 0.1, pz, R(0, TAU), s, s, s, R(-0.4, 0.4) + (chance(0.4) ? PI / 2 : 0), R(-0.3, 0.3)), stoneTint(0.15)); }
+  }
+}
+function statueBase(x, y, z, yaw, lines) {
+  pushXF(mat4(x, y, z, yaw));
+  addGeo(pedestalGeo(1.0, 1.35, 0.9), M.marble);
+  if (lines) { const it = inscriptionTex(lines, 512, 400); addGeo(new THREE.PlaneGeometry(0.82, 0.62), makeMat('marble', { map: it, bumpMap: it, bumpScale: -0.003, key: 'insc4' }), mat4(0, 0.7, 0.452)); }
+  popXF();
+}
+const INSCR = [['ΑΓΑΘΗ ΤΥΧΗ', 'Η ΒΟΥΛΗ ΚΑΙ', 'Ο ΔΗΜΟΣ'], ['ΣΚΟΛΑΣΤΙΚΙΑ', 'ΑΝΕΘΗΚΕΝ'], ['ΕΦΕΣΙΩΝ', 'ΠΡΩΤΗΣ ΚΑΙ', 'ΜΕΓΙΣΤΗΣ'], ['ΤΙ ΚΛΑΥΔΙΟΝ', 'ΑΡΙΣΤΙΩΝΑ'], ['ΑΛΕΞΑΝΔΡΟΣ', 'ΙΑΤΡΟΣ'], ['ΑΡΤΕΜΙΔΙ', 'ΕΦΕΣΙΑ']];
+
+// ---- Temple of Hadrian (c. AD 138) — local: front faces +z ----
+function buildHadrian(x, y, z, yaw) {
+  pushXF(mat4(x, y, z, yaw));
+  const up = V3(0, 1, 0);
+  boxG(-5.4, 5.4, -1.2, 0.95, -9.5, 2.1, M.marble, 0.02);
+  for (let i = 0; i < 4; i++) boxG(-4.6, 4.6, 0.95 - (i + 1) * 0.24, 0.95 - i * 0.24, 2.1, 2.1 + (i + 1) * 0.32, M.marble, 0.015);
+  const yb = 0.95;
+  // corner piers and two Corinthian columns on pedestals
+  const colR = 0.3, shaftH = 4.55, pedH = 0.95;
+  const top = yb + pedH + colHeight(colR, shaftH, 'cor');
+  for (const sx of [-1, 1]) {
+    addGeo(pedestalGeo(1.0, pedH, 1.0), M.marble, mat4(sx * 1.55, yb, 1.5));
+    column(sx * 1.55, yb + pedH, 1.5, { R: colR, H: shaftH, fluted: false, cap: 'cor', capRy: 0, pry: 0, mat: M.marble });
+    addGeo(pedestalGeo(1.0, pedH, 1.0), M.marble, mat4(sx * 4.35, yb, 1.5));
+    boxG(sx * 4.35 - 0.36, sx * 4.35 + 0.36, yb + pedH, top - 0.35, 1.14, 1.86, M.marble, 0.02);
+    addGeo(abacusGeo(0.5, 0.35, 0.0), M.marble, mat4(sx * 4.35, top - 0.35, 1.5));
+    // porch side walls
+    boxG(sx * 4.75 - 0.3, sx * 4.75 + 0.3, yb, top, -0.6, 1.4, M.marbleWarm);
+  }
+  const s = 0.62, E = entProfile(s);
+  // straight entablature segments (pier -> column), returning along the sides
+  const L = [V3(-5.05, top, -0.6), V3(-5.05, top, 1.25), V3(-1.55, top, 1.25)];
+  const Rt = [V3(1.55, top, 1.25), V3(5.05, top, 1.25), V3(5.05, top, -0.6)];
+  for (const p of [L, Rt]) {
+    addGeo(sweepGeo(E.arch, p, up, 'wall', { caps: true }), M.marble);
+    addGeo(sweepGeo(E.frieze, p, up, 'wall', { uScale: 1 / 1.2, vScale: 1 / (0.52 * s), caps: true }), M.frieze);
+    addGeo(sweepGeo(E.corn, p, up, 'wall', { caps: true }), M.marble);
+    cornOrnaments(p, s, 0);
+  }
+  boxG(-5.05, 5.05, top - 0.02, top + E.H - 0.05, -0.6, 1.25, M.marble);
+  // the famous "Syrian" arch: entablature bent over the central bay
+  const arc = []; const ar = 1.55;
+  for (let i = 0; i <= 28; i++) { const a = PI - PI * i / 28; arc.push(V3(Math.cos(a) * ar, top + Math.sin(a) * ar, 1.25)); }
+  const archP = [...E.arch, ...E.frieze.slice(1), ...E.corn.slice(1, -1)].map(p => [p[0], p[1], p[2]]);
+  addGeo(sweepGeo(archP.map(p => [p[0], p[1]]), arc, V3(0, 0, 1), 'rake', { caps: true }), M.marble);
+  // inner soffit of the arch
+  const sof = []; for (let i = 0; i <= 28; i++) { const a = PI - PI * i / 28; sof.push(V3(Math.cos(a) * ar, top + Math.sin(a) * ar, 1.25)); }
+  addGeo(sweepGeo([[0, 0], [-1.9, 0]], sof, V3(0, 0, 1), 'rake'), M.marble);
+  // Tyche bust at the keystone
+  const bust = latheProfile([[0, 0], [0.22, 0], [0.24, 0.1], [0.2, 0.25], [0.12, 0.33], [0.07, 0.36], [0.07, 0.4], [0, 0.4]], 20);
+  addGeo(bust, M.marbleCool, mat4(0, top + ar + 0.05, 1.32, 0, 1.1, 1.1, 0.8));
+  const hd = new THREE.SphereGeometry(0.11, 16, 12); hd.scale(0.9, 1.1, 1); addGeo(hd, M.marbleCool, mat4(0, top + ar + 0.55, 1.36));
+  const crown = new THREE.CylinderGeometry(0.1, 0.12, 0.12, 12); addGeo(crown, M.marbleCool, mat4(0, top + ar + 0.7, 1.36));
+  // pediment over everything
+  const yp = top + E.H; const ped = [V3(-5.15, yp, 1.3), V3(0, yp + 2.1, 1.3), V3(5.15, yp, 1.3)];
+  addGeo(sweepGeo(entProfile(0.6).rake.map(p => [p[0], p[1]]), ped, V3(0, 0, 1), 'rake', { caps: true }), M.marble);
+  const ty = new THREE.Shape(); ty.moveTo(-4.8, yp); ty.lineTo(0, yp + 1.9); ty.lineTo(4.8, yp); ty.lineTo(ar + 1.3, yp); ty.absarc(0, top, ar + 1.3, 0.0, PI, false); ty.lineTo(-4.8, yp);
+  // (pediment largely lost — keep fragments only)
+  // cella door & tympanum with relief
+  addGeo(wallGeo(-4.45, 4.45, yb, top + 0.2, 0.7, [{ x0: -1.05, x1: 1.05, y0: yb, y1: 4.9 }]), M.marbleWarm, mat4(0, 0, -0.7));
+  addGeo(sweepGeo([[0, 0], [0.05, 0], [0.05, 0.12], [0.09, 0.13], [0.09, 0.28], [0, 0.28]], [V3(-1.05, yb, 0), V3(-1.05, 4.9, 0), V3(1.05, 4.9, 0), V3(1.05, yb, 0)], V3(0, 0, 1), 'rake'), M.marble);
+  const tymTex = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(w / 2, h * 0.78, 34, 0, TAU); g.fill(); // Medusa head
+    for (let i = 0; i < 14; i++) { const a = PI + i / 13 * PI; g.save(); g.translate(w / 2 + Math.cos(a) * 70, h * 0.78 + Math.sin(a) * 70); g.rotate(a + PI / 2); g.beginPath(); g.ellipse(0, 0, 13, 44, 0, 0, TAU); g.fill(); g.restore(); }
+    for (let i = 0; i < 9; i++) { const a = PI + i / 8 * PI; g.save(); g.translate(w / 2 + Math.cos(a) * 160, h * 0.78 + Math.sin(a) * 150); g.rotate(a); g.beginPath(); g.ellipse(0, 0, 40, 16, 0, 0, TAU); g.fill(); g.restore(); }
+    blurPass(g, w, h, 3);
+  }, { wrapS: THREE.ClampToEdgeWrapping });
+  const tsh = new THREE.Shape(); tsh.absarc(0, 0, 1.25, 0, PI, false); tsh.lineTo(1.25, 0);
+  const tg = new THREE.ShapeGeometry(tsh, 24); const tp = tg.attributes.position; const tuv = tg.attributes.uv;
+  for (let i = 0; i < tp.count; i++) tuv.setXY(i, tp.getX(i) / 2.5 + 0.5, tp.getY(i) / 1.25 * 0.78 + 0.0);
+  addGeo(tg, makeMat('marble', { bumpMap: tymTex, bumpScale: 0.05, key: 'tym' }), mat4(0, 5.0 + 0.3, 0.02));
+  addGeo(sweepGeo([[0, 0], [0.12, 0], [0.12, 0.18], [0, 0.18]], (() => { const a = []; for (let i = 0; i <= 20; i++) { const t = PI - PI * i / 20; a.push(V3(Math.cos(t) * 1.25, 5.3 + Math.sin(t) * 1.25, 0)); } return a; })(), V3(0, 0, 1), 'rake'), M.marble);
+  boxG(-1.45, 1.45, 4.9, 5.3, 0, 0.18, M.marble);
+  // ruined cella behind
+  for (const sx of [-1, 1]) addGeo(ruinWallGeo(8.6, 4.5, 0.8, 90 + sx, { hMin: 1.5 }), M.rubble, mat4(sx * 4.6, yb, -0.7, PI / 2));
+  addGeo(ruinWallGeo(9.6, 3.0, 0.8, 95, { hMin: 1.0 }), M.rubble, mat4(-4.8, yb, -9.1));
+  popXF();
+}
+
+// ---- generic two-storey nymphaeum façade (Trajan's Fountain) ----
+function buildFountain(x, y, z, yaw) {
+  pushXF(mat4(x, y, z, yaw));
+  const up = V3(0, 1, 0);
+  boxG(-8, 8, -1, 0.5, -4, 1.2, M.marble, 0.02);
+  // basin with parapet
+  boxG(-6.5, 6.5, 0.5, 1.3, 1.2, 1.45, M.marble, 0.02); boxG(-6.5, -6.25, 0.5, 1.3, -1.2, 1.45, M.marble); boxG(6.25, 6.5, 0.5, 1.3, -1.2, 1.45, M.marble);
+  boxG(-6.25, 6.25, 0.3, 0.55, -1.2, 1.2, M.lime);
+  addGeo(wallGeo(-7.5, 7.5, 0.5, 10.5, 1.0, [{ x0: -1.4, x1: 1.4, y0: 1.4, y1: 6.0, arch: true }]), M.mixtum, mat4(0, 0, -4.2));
+  const xs = [-6, -3.6, -1.2, 1.2, 3.6, 6]; const colR = 0.3, sh = 4.2;
+  const top = 0.5 + 0.8 + colHeight(colR, sh, 'cor');
+  xs.forEach((cx, i) => { addGeo(pedestalGeo(0.9, 0.8, 0.9), M.marble, mat4(cx, 0.5, -1.8)); column(cx, 1.3, -1.8, { R: colR, H: sh, fluted: true, cap: 'cor', capRy: 0, mat: M.marble, broken: (i === 0 || i === 5) ? 0.55 : 0 }); });
+  const p = [V3(-4.2, top, -3.2), V3(-4.2, top, -1.4), V3(4.2, top, -1.4), V3(4.2, top, -3.2)];
+  const E = entProfile(0.62);
+  addGeo(sweepGeo(E.arch, p, up, 'wall', { caps: true }), M.marble);
+  addGeo(sweepGeo(E.frieze, p, up, 'wall', { uScale: 1 / 1.3, vScale: 1 / (0.52 * 0.62), caps: true }), M.frieze);
+  addGeo(sweepGeo(E.corn, p, up, 'wall', { caps: true }), M.marble);
+  cornOrnaments(p, 0.62, 0);
+  boxG(-4.2, 4.2, top, top + E.H - 0.05, -3.2, -1.4, M.marble);
+  // colossal statue fragment (feet on a globe)
+  addGeo(pedestalGeo(1.5, 1.0, 1.0), M.marble, mat4(0, 1.3, -3.4));
+  const g = new THREE.SphereGeometry(0.55, 24, 16); addGeo(g, M.marbleCool, mat4(0, 2.75, -3.4));
+  const foot = new THREE.CapsuleGeometry(0.17, 0.45, 4, 10); foot.rotateX(PI / 2);
+  addGeo(foot, M.marbleCool, mat4(-0.2, 3.35, -3.2, 0.15)); addGeo(foot, M.marbleCool, mat4(0.25, 3.28, -3.25, -0.2));
+  popXF();
+}
+
+function buildHerculesGate(path, s) {
+  const A = pathAt(path, s); const yaw = yawOf(A.tan);
+  for (const sd of [-1, 1]) {
+    const p = A.p.clone().addScaledVector(A.nrm, sd * 2.4);
+    pushXF(mat4(p.x, A.p.y, p.z, yaw));
+    addGeo(pedestalGeo(1.4, 1.1, 1.2), M.marble);
+    const relief = canvasTex(256, 768, (g, w, h) => { // Heracles with the Nemean lion skin
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
+      g.beginPath(); g.ellipse(w / 2, h * 0.14, 30, 36, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(w / 2, h * 0.36, 70, 120, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(w / 2 - 30, h * 0.72, 26, 140, 0.05, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(w / 2 + 32, h * 0.72, 26, 140, -0.05, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(w / 2 + 88, h * 0.34, 18, 100, -0.3, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(w / 2 - 80, h * 0.4, 30, 110, 0.25, 0, TAU); g.fill();
+      blurPass(g, w, h, 6);
+    }, { wrapS: THREE.ClampToEdgeWrapping });
+    const pm = makeMat('marble', { bumpMap: relief, bumpScale: 0.06, key: 'herc' });
+    const pg = new THREE.BoxGeometry(1.15, 3.6, 0.95); pg.translate(0, 1.1 + 1.8, 0);
+    addGeo(pg, pm);
+    boxG(-0.7, 0.7, 4.7, 5.05, -0.55, 0.55, M.marble, 0.03);
+    popXF();
+  }
+}
+
+function buildCuretes() {
+  const P = CURETES;
+  paveAlong(P, 0.5, P.len - 2, 5.2);
+  // sidewalks with mosaic/plain slabs
+  for (const sd of [-1, 1]) {
+    for (let s = 2; s < P.len - 4; s += 1.4) {
+      const A = pathAt(P, s); const c = A.p.clone().addScaledVector(A.nrm, sd * 7.0);
+      if (sd < 0 && ((s > 40 && s < 58) || (s > 96 && s < 114))) continue;
+      if (chance(0.85)) inst('pave', SLAB_GEO, M.marble).add(mat4(c.x, A.p.y + 0.05, c.z, yawOf(A.tan) + R(-0.02, 0.02), 2.8, 0.3, 1.38, -Math.atan(A.slope)), slabTint());
+    }
+  }
+  // colonnades, shop walls, statue bases
+  let seed = 300;
+  for (const sd of [-1, 1]) {
+    for (let s = 5; s < P.len - 8; s += 4.3) {
+      if (sd < 0 && s > 40 && s < 58) continue; // temple of Hadrian
+      if (sd < 0 && s > 96 && s < 114) continue; // fountain
+      const { p } = sideFrame(P, s, sd * 6.4);
+      const r = rnd(); const R_ = R(0.27, 0.33);
+      if (r < 0.3) column(p.x, p.y + 0.05, p.z, { R: R_, H: R(4.2, 4.8), fluted: chance(0.6), cap: chance(0.6) ? 'cor' : 'ionic', mat: M.marble, shaftMat: chance(0.25) ? M.granite : (chance(0.2) ? M.cipollino : M.marble), lean: R(-0.012, 0.012) });
+      else if (r < 0.75) column(p.x, p.y + 0.05, p.z, { R: R_, H: 4.5, fluted: chance(0.5), broken: R(0.12, 0.7), mat: M.marble, shaftMat: chance(0.25) ? M.granite : M.marble });
+      else column(p.x, p.y + 0.05, p.z, { R: R_, H: 4.5, fluted: false, broken: R(0.03, 0.08), mat: M.marble });
+      if (chance(0.22)) { const q = sideFrame(P, s + 2.1, sd * 5.0).p; const A = pathAt(P, s); statueBase(q.x, q.y, q.z, yawOf(A.nrm) + (sd > 0 ? PI : 0), INSCR[RI(0, INSCR.length - 1)]); }
+    }
+    // shop / house walls behind the stoa
+    for (let s = 3; s < P.len - 10;) {
+      const len = R(5, 11);
+      if (!(sd < 0 && ((s > 38 && s < 60) || (s > 94 && s < 116)))) {
+        const a = sideFrame(P, s, sd * 10.6).p, b = sideFrame(P, s + len, sd * 10.6).p;
+        const ya = Math.min(a.y, b.y);
+        ruinWall(a.x, a.z, b.x, b.z, ya - 0.1, R(1.4, 4.8), 0.75, chance(0.45) ? M.mixtum : M.rubble, seed++, { hMin: 0.6 });
+        // cross walls (shop partitions)
+        if (chance(0.7)) { const c = sideFrame(P, s, sd * 15).p; ruinWall(a.x, a.z, c.x, c.z, Math.min(a.y, c.y) - 0.1, R(1.2, 3.5), 0.6, M.rubble, seed++, { hMin: 0.4 }); }
+      }
+      s += len + R(1.5, 3.5);
+    }
+  }
+  // Temple of Hadrian & Scholastica baths
+  { const A = pathAt(P, 49); const p = A.p.clone().addScaledVector(A.nrm, -10.2); buildHadrian(p.x, A.p.y + 0.05, p.z, yawOf(A.nrm)); }
+  { // baths of Scholastikia: massive mixtum walls rising up the slope
+    for (let i = 0; i < 7; i++) {
+      const s0 = 58 + i * 5.5; const a = sideFrame(P, s0, -12).p, b = sideFrame(P, s0, -34).p;
+      ruinWall(a.x, a.z, b.x, b.z, a.y - 0.2, R(4, 8.5), 1.2, M.mixtum, 500 + i, { hMin: 2 });
+    }
+    const a = sideFrame(P, 58, -34).p, b = sideFrame(P, 92, -34).p; ruinWall(a.x, a.z, b.x, b.z, a.y - 0.2, 9, 1.3, M.mixtum, 520, { hMin: 4 });
+  }
+  { const A = pathAt(P, 105); const p = A.p.clone().addScaledVector(A.nrm, -10.5); buildFountain(p.x, A.p.y, p.z, yawOf(A.nrm)); }
+  // Terrace houses on the south slope: terraced room walls
+  for (let s = 22; s < 120; s += 6.5) for (let d = 13; d < 52; d += 6) {
+    if (chance(0.2)) continue;
+    const a = sideFrame(P, s, d).p, b = sideFrame(P, s + 6.5, d).p, c = sideFrame(P, s, d + 6).p;
+    const ya = groundY(a.x, a.z), yb = groundY(b.x, b.z), yc = groundY(c.x, c.z);
+    ruinWall(a.x, a.z, b.x, b.z, Math.min(ya, yb) - 0.6, R(1.0, 3.2) + Math.abs(ya - yb), 0.6, chance(0.5) ? M.mixtum : M.rubble, seed++, { hMin: 0.5 });
+    if (chance(0.75)) ruinWall(a.x, a.z, c.x, c.z, Math.min(ya, yc) - 0.6, R(1.0, 3.0) + Math.abs(ya - yc), 0.55, M.rubble, seed++, { hMin: 0.4 });
+  }
+  // Memmius monument & Octagon fragments
+  { const A = pathAt(P, 170); const p = A.p.clone().addScaledVector(A.nrm, -12); pushXF(mat4(p.x, A.p.y, p.z, yawOf(A.nrm)));
+    addGeo(wallGeo(-4, 4, 0, 6.5, 2.5, [{ x0: -1.4, x1: 1.4, y0: 0, y1: 4.5, arch: true }]), M.marbleWarm, mat4(0, 0, -1.25)); boxG(-4.3, 4.3, -0.5, 0.6, -2, 2, M.marble);
+    for (const sx of [-3.2, 3.2]) column(sx, 0.6, 1.8, { R: 0.28, H: 4, fluted: true, cap: 'cor', capRy: 0, mat: M.marble });
+    popXF(); }
+  { const A = pathAt(P, 8); const p = A.p.clone().addScaledVector(A.nrm, 11.5); pushXF(mat4(p.x, A.p.y, p.z, yawOf(A.nrm) + PI));
+    const oc = new THREE.CylinderGeometry(3.2, 3.2, 3.2, 8); addGeo(oc, M.marbleWarm, mat4(0, 1.6, 0)); addGeo(pedestalGeo(7.2, 1.0, 7.2), M.marble, mat4(0, -0.3, 0));
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + PI / 8; column(Math.cos(a) * 3.5, 3.2, Math.sin(a) * 3.5, { R: 0.22, H: 3.2, fluted: true, broken: R(0.3, 0.9), plinth: false, mat: M.marble }); }
+    popXF(); }
+  buildHerculesGate(P, 196);
+  // scattered architectural fragments
+  for (let s = 6; s < P.len - 6; s += 9) for (const sd of [-1, 1]) { const q = sideFrame(P, s + R(0, 5), sd * R(8, 9.6)).p; scatterRubble(q.x, q.z, q.y, RI(1, 3), 1.2, { y: q.y }); }
+}
+
+function buildCourtyard() {
+  // marble square in front of the library (plaza of Celsus)
+  paveRect(6.0, 34, -24, 24, 0.0, { missing: 0.03 });
+  // stairs from Curetes / Marble street level, bases and fragments
+  for (let i = 0; i < 7; i++) statueBase(R(9, 30), 0, chance(0.5) ? R(-22, -14) : R(15, 22), R(-0.2, 0.2) + (chance(0.5) ? PI / 2 : -PI / 2), INSCR[i % INSCR.length]);
+  scatterRubble(30, 20, 0, 10, 4, { y: 0 });
+  scatterRubble(28, -20, 0, 8, 4, { y: 0 });
+  // Augustan altar / sarcophagus near the steps
+  addGeo(pedestalGeo(2.4, 1.1, 1.2), M.marbleWarm, mat4(14, 0, 18));
+  addGeo(pedestalGeo(2.2, 1.0, 1.1), M.marble, mat4(24, 0, -19, 0.1));
+}
+
+function buildMarbleStreet() {
+  const P = MARBLE;
+  paveAlong(P, 2, P.len - 2, 5.4, { diag: true, rowL: () => 1.35 });
+  // raised stoa platform of the agora on the west side with columns (Doric-like, plain)
+  for (let s = 3; s < 170; s += 3.6) {
+    const { p } = sideFrame(P, s, -7.4);
+    inst('stoaplat', SLAB_GEO, M.marble).add(mat4(p.x, p.y + 0.55, p.z, yawOf(pathAt(P, s).tan), 2.6, 1.2, 3.55), slabTint());
+    const q = sideFrame(P, s, -7.6).p;
+    const r = rnd();
+    if (r < 0.35) column(q.x, q.y + 1.15, q.z, { R: 0.3, H: 4.0, fluted: false, cap: 'ionic', mat: M.marble, plinth: false });
+    else if (r < 0.8) column(q.x, q.y + 1.15, q.z, { R: 0.3, H: 4.0, fluted: false, broken: R(0.1, 0.6), mat: M.marble, plinth: false });
+  }
+  for (let s = 175; s < P.len - 5; s += 7) for (const sd of [-1, 1]) { const q = sideFrame(P, s, sd * 6.8).p; if (chance(0.6)) column(q.x, q.y, q.z, { R: 0.3, H: 4.2, fluted: false, broken: R(0.1, 0.8), mat: M.marble }); else scatterRubble(q.x, q.z, q.y, 1, 1, { y: q.y }); }
+  // east side: walls and fragments
+  for (let s = 6; s < P.len - 6; s += R(8, 16)) { const a = sideFrame(P, s, 10).p, b = sideFrame(P, s + R(4, 9), 10).p; ruinWall(a.x, a.z, b.x, b.z, a.y - 0.2, R(1, 3.5), 0.7, M.rubble, 800 + Math.floor(s), { hMin: 0.4 }); }
+}
+
+function buildAgora() {
+  const x0 = -112, x1 = -10, z0 = -130, z1 = -26;
+  const ring = (inset, step, fn) => {
+    const pts = []; for (let x = x0 + inset; x <= x1 - inset; x += step) { pts.push([x, z0 + inset]); pts.push([x, z1 - inset]); }
+    for (let z = z0 + inset + step; z < z1 - inset; z += step) { pts.push([x0 + inset, z]); pts.push([x1 - inset, z]); }
+    pts.forEach(p => fn(p[0], p[1]));
+  };
+  ring(6, 4.4, (x, z) => { const r = rnd(); if (r < 0.15) column(x, 0, z, { R: 0.3, H: 4.2, fluted: false, cap: 'ionic', mat: M.marble }); else if (r < 0.6) column(x, 0, z, { R: 0.3, H: 4.2, fluted: false, broken: R(0.05, 0.5), mat: M.marble }); else if (r < 0.8) column(x, 0, z, { R: 0.3, H: 4.2, base: true, broken: 0.02, mat: M.marble }); });
+  ring(12.5, 4.4, (x, z) => { const r = rnd(); if (r < 0.3) column(x, 0, z, { R: 0.28, H: 4, fluted: false, broken: R(0.05, 0.4), mat: M.lime }); });
+  // stylobate & back walls (shops)
+  for (const [ax, az, bx, bz] of [[x0 + 1, z0 + 1, x1 - 1, z0 + 1], [x1 - 1, z0 + 1, x1 - 1, z1 - 1], [x1 - 1, z1 - 1, x0 + 1, z1 - 1], [x0 + 1, z1 - 1, x0 + 1, z0 + 1]]) {
+    const L = Math.hypot(bx - ax, bz - az); let s = 0;
+    while (s < L) { const l = Math.min(R(4, 12), L - s); const t0 = s / L, t1 = (s + l) / L; if (chance(0.75)) ruinWall(lerp(ax, bx, t0), lerp(az, bz, t0), lerp(ax, bx, t1), lerp(az, bz, t1), -0.2, R(0.8, 3.2), 0.8, chance(0.5) ? M.rubble : M.mixtum, 900 + Math.floor(s + ax), { hMin: 0.3 }); s += l + R(0.5, 3); }
+  }
+  for (let i = 0; i < 40; i++) scatterRubble(R(x0 + 15, x1 - 15), R(z0 + 15, z1 - 15), 0, 1, 2, { y: -0.05 });
+  addGeo(pedestalGeo(3.2, 1.6, 3.2), M.marble, mat4((x0 + x1) / 2, -0.1, (z0 + z1) / 2));
+}
+
+function buildArcadian() {
+  const P = ARCADIAN;
+  paveAlong(P, 4, 380, 5.6, { missing: 0.06 });
+  for (const sd of [-1, 1]) for (let s = 6; s < 520; s += 4.6) {
+    const q = sideFrame(P, s, sd * 7.6).p; const r = rnd();
+    if (s > 380 && r < 0.4) continue;
+    if (r < 0.28) column(q.x, q.y, q.z, { R: 0.29, H: 4.4, fluted: false, cap: 'ionic', mat: M.marble, shaftMat: chance(0.3) ? M.granite : M.marble, lean: R(-0.015, 0.015) });
+    else if (r < 0.7) column(q.x, q.y, q.z, { R: 0.29, H: 4.4, fluted: false, broken: R(0.08, 0.7), mat: M.marble, shaftMat: chance(0.3) ? M.granite : M.marble });
+    else if (r < 0.85) column(q.x, q.y, q.z, { R: 0.29, H: 4.4, broken: 0.03, mat: M.marble });
+    if (chance(0.08)) scatterRubble(q.x + R(-2, 2), q.z + sd * 2, q.y, 2, 1.5);
+  }
+  // Monument of the Four Evangelists: four tall columns on high pedestals
+  for (const [s, sd] of [[262, -1], [262, 1], [292, -1], [292, 1]]) {
+    const q = sideFrame(P, s, sd * 3.6).p;
+    addGeo(pedestalGeo(2.2, 2.6, 2.2), M.marble, mat4(q.x, q.y, q.z));
+    column(q.x, q.y + 2.6, q.z, { R: 0.5, H: 9.5, fluted: false, cap: 'cor', mat: M.marble, shaftMat: M.cipollino, capRy: 0 });
+  }
+}
+
+/* ---- the Great Theatre (25,000 seats) cut into Panayır Dağı ---- */
+function buildTheatre() {
+  const C = V3(TH.cx, 0, TH.cz);
+  const seatMat = makeMat('seat', { center: C, key: 'seat' });
+  const nStairs = [12, 16, 20];
+  const arcPath = (r, y, a0, a1) => { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / 1.2)); const p = []; for (let i = 0; i <= n; i++) { const a = a1 + (a0 - a1) * i / n; p.push(V3(C.x + Math.cos(a) * r, y, C.z + Math.sin(a) * r)); } return p; };
+  const stair = inst('stair', SLAB_GEO, seatMat);
+  const half = TH.half;
+  for (const row of TH_ROWS) {
+    if (row.dia) { addGeo(sweepGeo([[row.r1 - row.r0, 0], [0, 0], [0, -0.4]], arcPath(row.r0, row.y, -half, half), V3(0, 1, 0), 'wall'), seatMat); continue; }
+    const ns = nStairs[row.tier]; const rise = 0.42, tread = row.r1 - row.r0;
+    const prof = [[tread, 0], [0.08, 0], [0.04, -0.01, true], [0, -0.05, true], [0, -rise]];
+    const missP = [0.03, 0.1, 0.24][row.tier];
+    for (let k = 0; k < ns; k++) {
+      const a0 = -half + (2 * half) * k / ns, a1 = -half + (2 * half) * (k + 1) / ns;
+      const gap = 0.55 / row.r0;
+      const ok = !chance(missP * (1 + Noise2(k * 0.7, row.i * 0.15 + row.tier * 3) * 1.5));
+      if (ok) addGeo(sweepGeo(prof, arcPath(row.r0, row.y, a0 + gap, a1 - gap), V3(0, 1, 0), 'wall'), seatMat);
+      // staircase (two half-steps per seat row)
+      if (k > 0 || true) {
+        const a = a0; const rm = (row.r0 + row.r1) / 2;
+        for (let h = 0; h < 2; h++) {
+          const r0 = row.r0 + h * tread / 2, rc = r0 + tread / 4; const yt = row.y - rise / 2 + h * rise / 2;
+          const x = C.x + Math.cos(a) * rc, z = C.z + Math.sin(a) * rc;
+          stair.add(mat4(x, yt - 0.25, z, PI / 2 - a, 1.05, 0.5, tread / 2 - 0.02), slabTint());
+        }
+      }
+    }
+  }
+  // orchestra paving & drain, front podium wall
+  const orch = new THREE.CircleGeometry(TH_ROWS[0].r0 - 0.4, 64); orch.rotateX(-PI / 2); addGeo(orch, M.lime, mat4(C.x, TH.y0 + 0.01, C.z));
+  addGeo(sweepGeo([[0.4, -0.3], [0.4, 0.0], [0, 0.0], [0, -0.5]], arcPath(TH_ROWS[0].r0 - 0.4, TH.y0 + 0.02, -half - 0.2, half + 0.2), V3(0, 1, 0), 'wall'), seatMat);
+  addGeo(sweepGeo([[0, 0], [0, 0.45], [0.45, 0.48], [0.45, 0.55], [0.0, 0.55]], arcPath(TH_ROWS[0].r0 - 0.1, TH.y0, -half, half).reverse(), V3(0, 1, 0), 'wall'), M.marble);
+  // analemmata (side retaining walls)
+  for (const sd of [-1, 1]) {
+    const a = sd * (half + 0.012);
+    const sh = new THREE.Shape(); sh.moveTo(TH_ROWS[0].r0 - 1, -2);
+    for (const row of TH_ROWS) { sh.lineTo(row.r0, row.y + 0.6); sh.lineTo(row.r1, row.y + 0.6); }
+    sh.lineTo(TH_RMAX + 1.5, TH_TOP + 0.6); sh.lineTo(TH_RMAX + 1.5, -2);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false }); g.translate(0, 0, sd > 0 ? 0 : -1.6);
+    pushXF(mat4(C.x, 0, C.z, -a)); addGeo(g, M.rubble); popXF();
+  }
+  // upper gallery: column stumps along the top
+  for (let a = -half; a <= half; a += 0.05) { const r = TH_RMAX + 0.8; if (chance(0.5)) column(C.x + Math.cos(a) * r, TH_TOP, C.z + Math.sin(a) * r, { R: 0.3, H: 4, fluted: false, broken: R(0.1, 0.7), mat: M.marble }); }
+  addGeo(sweepGeo([[1.6, -1], [1.6, 0.4], [0, 0.4], [0, -1]], arcPath(TH_RMAX, TH_TOP, -half, half), V3(0, 1, 0), 'wall'), M.lime);
+  // stage building: proskenion with columns, scaenae frons (ruined, three storeys once)
+  pushXF(mat4(C.x - 13.2, TH.y0, C.z, PI / 2));
+  // local: +z = towards orchestra (east) ; x along stage
+  boxG(-21, 21, -0.6, 2.7, -6.5, 0.0, M.lime, 0.02);
+  for (let x = -19.5; x <= 19.5; x += 2.6) column(x, 0, 0.6, { R: 0.22, H: 1.8, fluted: false, plinth: false, base: true, cap: 'ionic', mat: M.marble, capRy: 0 });
+  boxG(-21, 21, 2.7, 3.0, -6.5, 0.9, M.marble, 0.02);
+  addGeo(wallGeo(-22, 22, -0.6, 11.0, 2.0, [{ x0: -1.8, x1: 1.8, y0: 2.7, y1: 7.6, arch: true }, { x0: -9.6, x1: -6.8, y0: 2.7, y1: 6.6, arch: true }, { x0: 6.8, x1: 9.6, y0: 2.7, y1: 6.6, arch: true }, { x0: -17.6, x1: -15, y0: 2.7, y1: 6.2 }, { x0: 15, x1: 17.6, y0: 2.7, y1: 6.2 }]), M.rubble, mat4(0, 0, -8.6));
+  // upper storey fragments
+  for (const [x0, l] of [[-22, 9], [-6, 5], [10, 12]]) addGeo(ruinWallGeo(l, 6.5, 2.0, 1200 + x0, { hMin: 2 }), M.rubble, mat4(x0, 11.0, -7.6));
+  for (let x = -18; x <= 18; x += 4.5) { addGeo(pedestalGeo(0.9, 1.0, 0.9), M.marble, mat4(x, 3.0, -5.6)); column(x, 4.0, -5.6, { R: 0.26, H: 3.8, fluted: true, cap: chance(0.5) ? 'cor' : null, broken: chance(0.4) ? R(0.3, 0.8) : 0, capRy: 0, mat: M.marble }); }
+  // back (west) façade facing the harbour street
+  addGeo(ruinWallGeo(44, 9.5, 2.2, 1300, { hMin: 4 }), M.rubble, mat4(-22, -0.6, -15.6));
+  for (const x of [-15, -5, 5, 15]) addGeo(ruinWallGeo(7.5, 8, 1.2, 1310 + x, { hMin: 3 }), M.rubble, mat4(x, -0.6, -15.6, PI / 2));
+  popXF();
+  scatterRubble(C.x - 30, C.z, TH.y0, 18, 14, {});
+}
+
+/* =====================================================================
+   VEGETATION — Turkish red pine, Italian cypress, olive, maquis, dry grass
+   ===================================================================== */
+KINDS.grass = /* glsl */`
+  float gn=snoise(WP*0.25)*0.5+0.5;
+  vec3 c=mix(vec3(1.0),vec3(0.86,0.9,0.78),gn*0.5)*(0.92+0.08*snoise(WP*2.0));
+  gH=0.0; gRough=0.92;
+`;
+const n3 = (x, y, z) => (Noise2(x + z * 0.71, y - z * 0.37) + Noise2(y * 1.13 - 4.1, z + x * 0.29)) * 0.5;
+function blobGeo(detail, seed, sx, sy, sz, rough = 0.28) {
+  const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position; const nrm = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const v = V3(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    const d = 1 + rough * (n3(v.x * 1.6 + seed, v.y * 1.6, v.z * 1.6) + 0.5 * n3(v.x * 3.7, v.y * 3.7 + seed, v.z * 3.7));
+    p.setXYZ(i, v.x * d * sx, v.y * d * sy, v.z * d * sz);
+    const nn = V3(v.x / sx, v.y / sy, v.z / sz).normalize(); nrm[i * 3] = nn.x; nrm[i * 3 + 1] = nn.y; nrm[i * 3 + 2] = nn.z;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  return g;
+}
+function trunkGeo(r0, r1, h, bend, seed, seg = 7) {
+  const g = new THREE.CylinderGeometry(r1, r0, h, seg, 8, true); g.translate(0, h / 2, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / h; p.setX(i, p.getX(i) + Math.sin(y * 1.7 + seed) * bend * y); p.setZ(i, p.getZ(i) + Math.cos(y * 1.3 + seed * 2) * bend * 0.5 * y); }
+  g.computeVertexNormals(); return g;
+}
+function pineGeos(seed) {
+  rnd = mulberry32(seed);
+  const H = R(8, 11); const tr = [trunkGeo(0.32, 0.12, H, 0.9, seed)];
+  const can = [];
+  const n = RI(6, 9);
+  for (let i = 0; i < n; i++) {
+    const a = R(0, TAU), r = R(0.3, 2.6), y = H * R(0.72, 1.0) + (2.6 - r) * 0.4;
+    const b = blobGeo(1, seed + i * 3.1, R(1.6, 2.5), R(0.8, 1.2), R(1.6, 2.5), 0.32); b.translate(Math.cos(a) * r, y, Math.sin(a) * r); can.push(b);
+    if (r > 1.2) { const br = trunkGeo(0.09, 0.05, r * 1.1, 0.2, i, 5); br.rotateZ(-PI / 2 + 0.5); br.rotateY(-a); br.translate(0, y - 1.2, 0); tr.push(br); }
+  }
+  return { trunk: mergeGeometries(tr.map(prepGeo)), canopy: mergeGeometries(can.map(prepGeo)) };
+}
+function cypressGeos(seed) {
+  rnd = mulberry32(seed);
+  const H = R(10, 15);
+  const trunk = trunkGeo(0.22, 0.08, H * 0.5, 0.1, seed);
+  const parts = [blobGeo(3, seed, 1.15, H * 0.5, 1.15, 0.22)]; parts[0].translate(0, H * 0.52, 0);
+  for (let i = 0; i < 5; i++) { const b = blobGeo(2, seed + i, 0.7, R(1.2, 2.4), 0.7, 0.3); const a = R(0, TAU); b.translate(Math.cos(a) * 0.55, H * R(0.25, 0.85), Math.sin(a) * 0.55); parts.push(b); }
+  return { trunk, canopy: mergeGeometries(parts.map(prepGeo)) };
+}
+function oliveGeos(seed) {
+  rnd = mulberry32(seed);
+  const tr = []; for (let i = 0; i < 3; i++) { const t = trunkGeo(0.22, 0.1, R(2.2, 3.2), 0.6, seed + i); t.rotateZ(R(-0.35, 0.35)); t.rotateY(i * 2.1); tr.push(t); }
+  const can = []; for (let i = 0; i < 6; i++) { const b = blobGeo(2, seed + i * 1.7, R(1.2, 1.9), R(0.8, 1.2), R(1.2, 1.9), 0.38); const a = R(0, TAU), r = R(0.2, 1.6); b.translate(Math.cos(a) * r, R(2.6, 3.8), Math.sin(a) * r); can.push(b); }
+  return { trunk: mergeGeometries(tr.map(prepGeo)), canopy: mergeGeometries(can.map(prepGeo)) };
+}
+const GRASS_TEX = canvasTex(256, 256, (g, w, h) => {
+  const r = mulberry32(31);
+  for (let i = 0; i < 70; i++) {
+    const x0 = w / 2 + (r() - 0.5) * w * 0.5, lean = (r() - 0.5) * w * 0.9, hh = h * (0.45 + r() * 0.55);
+    const k = r(); const col = k < 0.6 ? `hsl(${38 + r() * 10},${28 + r() * 18}%,${52 + r() * 18}%)` : k < 0.85 ? `hsl(${32 + r() * 8},${35 + r() * 15}%,${40 + r() * 15}%)` : `hsl(${70 + r() * 25},${25 + r() * 20}%,${38 + r() * 12}%)`;
+    g.strokeStyle = col; g.lineWidth = 1.5 + r() * 2.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x0, h); g.quadraticCurveTo(x0 + lean * 0.3, h - hh * 0.6, x0 + lean, h - hh); g.stroke();
+    if (r() < 0.3) { g.fillStyle = `hsl(${42 + r() * 8},${40}%,${70 + r() * 15}%)`; g.beginPath(); g.ellipse(x0 + lean, h - hh, 2.5, 9, lean * 0.004, 0, TAU); g.fill(); }
+  }
+}, { srgb: true, wrapS: THREE.ClampToEdgeWrapping });
+function grassGeo() {
+  const parts = [];
+  for (let k = 0; k < 3; k++) { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); p.rotateY(k * PI / 3); parts.push(p); }
+  const g = mergeGeometries(parts.map(prepGeo)); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  return g;
+}
+const WIND = /* glsl */`
+  vec3 _ip=vec3(0.0);
+  #ifdef USE_INSTANCING
+  _ip=instanceMatrix[3].xyz;
+  #endif
+  float _h=max(position.y,0.0);
+  float _wv=sin(uTime*1.7+_ip.x*0.33+_ip.z*0.21)*0.6+sin(uTime*3.1+_ip.x*1.3)*0.25;
+  transformed.x+=_wv*0.09*_h*_h; transformed.z+=_wv*0.05*_h*_h;
+`;
+const WIND_TREE = /* glsl */`
+  vec3 _ip=vec3(0.0);
+  #ifdef USE_INSTANCING
+  _ip=instanceMatrix[3].xyz;
+  #endif
+  float _h=max(position.y,0.0);
+  float _wv=sin(uTime*0.9+_ip.x*0.05+_ip.z*0.04)*0.6+sin(uTime*1.7+_ip.z*0.3+position.x)*0.2;
+  transformed.x+=_wv*0.0025*_h*_h; transformed.z+=_wv*0.0015*_h*_h;
+`;
+function isPaved(x, z) {
+  if (x > 4 && x < 35 && z > -25 && z < 25) return true;
+  if (x > -24 && x < 7 && z > -12 && z < 12) return true;
+  if (x > -26 && x < 34 && z > -30 && z < -5) return true; // gate
+  for (const P of [CURETES, MARBLE]) { if (x < P.bb[0] || x > P.bb[1] || z < P.bb[2] || z > P.bb[3]) continue; if (pathInfo(P, x, z).d < 6.6) return true; }
+  if (z > -478 && z < -458 && x > -320 && x < 70) return true;
+  const dx = x - TH.cx, dz = z - TH.cz, r = Math.hypot(dx, dz);
+  if (r < TH_RMAX + 2 && Math.abs(Math.atan2(dz, dx)) < TH.half + 0.03) return chance(0.93);
+  if (r < 30 && dx < 0 && dx > -26) return true;
+  return false;
+}
+function slopeAt(x, z) { const e = 2; const h = groundY(x, z); return Math.hypot(groundY(x + e, z) - h, groundY(x, z + e) - h) / e; }
+
+function buildVegetation() {
+  const leafMat = (hex, key) => makeMat('leaf', { tint: hex, key, vertexBegin: WIND_TREE, bump: 1.0 });
+  const barkMat = makeMat('bark', { tint: 0xffffff, key: 'bark' });
+  const pineLeaf = leafMat(0x3a4a24, 'pine'), cypLeaf = leafMat(0x33452a, 'cyp'), oliveLeaf = leafMat(0x5b6446, 'olive'), shrubLeaf = leafMat(0x46502c, 'shrub');
+  const variants = (fn, n, s) => [...Array(n)].map((_, i) => fn(s + i * 17));
+  const pines = variants(pineGeos, 4, 100), cyps = variants(cypressGeos, 3, 200), olives = variants(oliveGeos, 3, 300);
+  rnd = mulberry32(2024);
+  const I = (set, name, leaf) => set.map((v, i) => ({ t: new Inst(v.trunk, barkMat), c: new Inst(v.canopy, leaf) }));
+  const P_ = I(pines, 'pine', pineLeaf), C_ = I(cyps, 'cyp', cypLeaf), O_ = I(olives, 'olive', oliveLeaf);
+  const plant = (set, x, z, s, tcol) => { const v = set[RI(0, set.length - 1)]; const y = groundY(x, z) - 0.2; const m = mat4(x, y, z, R(0, TAU), s, s * R(0.85, 1.15), s); v.t.add(m); v.c.add(m, tcol); };
+  const shrubGeo = blobGeo(1, 9, 1, 0.65, 1, 0.35); shrubGeo.translate(0, 0.35, 0);
+  const shrub = new Inst(shrubGeo, shrubLeaf);
+  const rockGeo = blobGeo(2, 4, 1, 0.6, 1, 0.45);
+  const rock = new Inst(rockGeo, M.lime);
+  const tc = (r, g, b, v = 0.12) => { const k = R(1 - v, 1 + v); return tint(r * k, g * k, b * k); };
+  // forests / scattered pines
+  let n = 0;
+  for (let i = 0; i < 60000 && n < 2300; i++) {
+    const x = R(-650, 1000), z = R(-1150, 950); const [h, site] = siteH(x, z); if (site > 0.05 || h < 3) continue;
+    const dens = fbm2(x * 0.005, z * 0.005, 3) + (h > 25 ? 0.25 : -0.2); if (dens < 0.05 + rnd() * 0.25) continue;
+    if (slopeAt(x, z) > 0.9) continue;
+    plant(P_, x, z, R(0.9, 1.5), tc(1, 1, 1, 0.15)); n++;
+  }
+  // cypresses lining paths & edges of the site
+  for (let i = 0; i < 260; i++) {
+    let x, z;
+    if (i < 90) { const s = R(0, 1); x = lerp(-640, 60, s) + R(-2, 2); z = -468 + (chance(0.5) ? 1 : -1) * R(24, 40); }
+    else { x = R(-250, 350); z = R(-650, 250); }
+    const [h, site] = siteH(x, z); if (site > 0.6 || isPaved(x, z)) continue;
+    plant(C_, x, z, R(0.8, 1.2), tc(1, 1, 1, 0.1));
+  }
+  // olive groves in the plain & lower slopes
+  for (let gx = -900; gx < 200; gx += 13) for (let gz = -200; gz < 600; gz += 13) {
+    if (fbm2(gx * 0.004 + 3, gz * 0.004, 3) < 0.12) continue;
+    const x = gx + R(-2, 2), z = gz + R(-2, 2); const [h, site] = siteH(x, z); if (site > 0.1 || h > 35) continue;
+    plant(O_, x, z, R(0.8, 1.15), tc(1, 1, 1, 0.1));
+  }
+  // maquis shrubs and limestone outcrops on the hillsides
+  for (let i = 0; i < 160000 && shrub.ms.length < 22000; i++) {
+    const x = R(-500, 800), z = R(-1000, 700); const [h, site] = siteH(x, z); if (h < 1 || site > 0.4 || isPaved(x, z)) continue;
+    const s = R(0.5, 1.9) * (site > 0.1 ? 0.6 : 1);
+    const k = rnd(); const col = k < 0.5 ? tc(1, 1, 1) : k < 0.8 ? tc(1.25, 1.15, 0.85) : tc(0.75, 0.85, 0.7);
+    shrub.add(mat4(x, groundY(x, z) - 0.15, z, R(0, TAU), s * R(1, 1.6), s, s * R(1, 1.6)), col);
+  }
+  for (let i = 0; i < 40000 && rock.ms.length < 1600; i++) {
+    const x = R(-400, 800), z = R(-1000, 700); const sl = slopeAt(x, z); const [h, site] = siteH(x, z); if (sl < 0.25 || site > 0.2) continue;
+    const s = R(0.4, 2.4); rock.add(mat4(x, groundY(x, z) - s * 0.25, z, R(0, TAU), s * R(1, 1.8), s, s * R(1, 1.6), R(-0.2, 0.2)), stoneTint(0.2));
+  }
+  // dry summer grass among the ruins
+  const gm = makeMat('grass', { map: GRASS_TEX, side: THREE.DoubleSide, key: 'grass', vertexBegin: WIND });
+  gm.alphaTest = 0.42; gm.userData.noCast = true;
+  const grass = new Inst(grassGeo(), gm, { cast: false, noAO: true });
+  const GN = QUALITY === 'low' ? 30000 : 90000;
+  for (let i = 0; i < GN * 3 && grass.ms.length < GN; i++) {
+    let x, z;
+    const t = rnd();
+    if (t < 0.55) { x = R(-140, 240); z = R(-160, 110); } else if (t < 0.85) { x = R(-60, 170); z = R(-560, -120); } else { x = R(-420, 60); z = R(-520, -410); }
+    if (isPaved(x, z)) continue;
+    const dens = fbm2(x * 0.03, z * 0.03, 3); if (dens < -0.25 + rnd() * 0.2) continue;
+    const s = R(0.22, 0.55); const k = rnd();
+    const col = k < 0.7 ? tc(0.85, 0.8, 0.72, 0.12) : tc(0.68, 0.7, 0.6, 0.1);
+    grass.add(mat4(x, groundY(x, z) - 0.03, z, R(0, TAU), s * R(0.9, 1.4), s, s * R(0.9, 1.4)), col);
+  }
+}
+
+/* =====================================================================
+   SKY, SUN, ATMOSPHERE
+   ===================================================================== */
+const sky = new Sky(); sky.scale.setScalar(8400); scene.add(sky);
+const SKYU = sky.material.uniforms;
+SKYU.turbidity.value = 5.5; SKYU.rayleigh.value = 1.45; SKYU.mieCoefficient.value = 0.0055; SKYU.mieDirectionalG.value = 0.82;
+const sun = new THREE.DirectionalLight(0xffffff, 3.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(QUALITY === 'low' ? 2048 : 4096, QUALITY === 'low' ? 2048 : 4096);
+sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.045;
+const SC = sun.shadow.camera; SC.near = 1; SC.far = 1400;
+scene.add(sun); scene.add(sun.target);
+scene.fog = new THREE.FogExp2(0xbfc8cc, 0.00040);
+
+// cloud dome — thin cirrus and a few fair-weather cumulus over the Aegean
+const cloudMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: U.uTime, uSunDir: U.uSunDir, uSunCol: { value: new THREE.Color(1, 0.9, 0.8) }, uSkyCol: { value: new THREE.Color(0.5, 0.6, 0.75) }, uBright: { value: 1 } },
+  vertexShader: `varying vec3 vDir; void main(){ vDir=normalize(position); vec4 p=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*p; gl_Position.z=gl_Position.w*0.99999; }`,
+  fragmentShader: `${NOISE_GLSL}
+    varying vec3 vDir; uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uBright;
+    void main(){
+      vec3 d=normalize(vDir); if(d.y<0.0) discard;
+      vec2 uv=d.xz/(d.y+0.12);
+      vec2 w=vec2(uTime*0.004,uTime*0.0015);
+      float ci=fbm(vec3(uv*vec2(1.2,6.0)*0.9+w*3.0,1.7),5);
+      float cirrus=smoothstep(0.05,0.55,ci)*0.55*smoothstep(0.0,0.6,fbm(vec3(uv*0.6,3.0),3)+0.25);
+      float cu=fbm(vec3(uv*2.2+w*6.0,0.3),6);
+      float cum=smoothstep(0.32,0.62,cu+0.18*fbm(vec3(uv*0.5,9.0),2));
+      float a=max(cirrus,cum);
+      float sunAmt=pow(max(dot(d,uSunDir),0.0),6.0);
+      float shade=smoothstep(0.2,0.9,cu);
+      vec3 col=mix(uSunCol*1.05,uSkyCol*0.9+vec3(0.12),shade*cum*0.65);
+      col+=uSunCol*sunAmt*0.9*(1.0-cum*0.5);
+      float hor=smoothstep(0.0,0.16,d.y);
+      gl_FragColor=vec4(col*uBright,a*hor*0.92);
+    }`,
+  transparent: true, depthWrite: false, fog: false, side: THREE.BackSide,
+});
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(7600, 48, 24, 0, TAU, 0, PI / 2), cloudMat); scene.add(clouds);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene(); const envSky = new Sky(); envSky.scale.setScalar(1000); envScene.add(envSky);
+let envRT = null;
+function setSun(elDeg) {
+  const el = THREE.MathUtils.degToRad(elDeg), az = THREE.MathUtils.degToRad(+(PARAMS.get('az') || 60));
+  const d = V3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
+  U.uSunDir.value.copy(d);
+  SKYU.sunPosition.value.copy(d);
+  const k = smooth(2, 38, elDeg);
+  const col = new THREE.Color().setRGB(1.0, lerp(0.62, 0.95, k), lerp(0.36, 0.86, k));
+  sun.color.copy(col); sun.intensity = lerp(2.2, 4.6, smooth(0, 25, elDeg));
+  cloudMat.uniforms.uSunCol.value.copy(col).multiplyScalar(lerp(0.9, 1.25, k));
+  cloudMat.uniforms.uSkyCol.value.setRGB(lerp(0.55, 0.42, k), lerp(0.55, 0.58, k), lerp(0.6, 0.78, k));
+  cloudMat.uniforms.uBright.value = lerp(0.8, 1.15, k);
+  scene.fog.color.setRGB(lerp(0.62, 0.52, k), lerp(0.55, 0.57, k), lerp(0.48, 0.60, k));
+  // environment lighting from the same sky
+  const eu = envSky.material.uniforms; for (const key of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[key].value = SKYU[key].value;
+  eu.sunPosition.value.copy(d);
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(envScene, 0, 0.1, 2000);
+  scene.environment = envRT.texture; scene.environmentIntensity = +(PARAMS.get('env') || 0.5);
+}
+
+/* =====================================================================
+   POST-PROCESSING
+   ===================================================================== */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.setSize(W, H);
+composer.addPass(new RenderPass(scene, camera));
+const sanitize = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv); if(any(isnan(c.rgb))||any(isinf(c.rgb))) c.rgb=vec3(0.0); gl_FragColor=vec4(min(c.rgb,vec3(30.0)),1.0); }` });
+composer.addPass(sanitize);
+let gtao = null;
+if (QUALITY !== 'low') {
+  gtao = new GTAOPass(scene, camera, W, H);
+  gtao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.4, thickness: 2.0, scale: 1.0, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, radiusExponent: 1, rings: 2, samples: 16 });
+  gtao.blendIntensity = 1.0;
+  const ov = gtao.overrideVisibility.bind(gtao);
+  gtao.overrideVisibility = function () { ov(); scene.traverse(o => { if (o.userData.noAO || o === clouds || o === sky) o.visible = false; }); };
+  composer.addPass(gtao);
+}
+const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.16, 0.55, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2(W, H) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uFade; uniform vec2 uRes; varying vec2 vUv;
+    float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+    void main(){
+      vec2 c=vUv-0.5; float r2=dot(c,c);
+      vec2 off=c*r2*0.0065;
+      vec3 col;
+      col.r=texture2D(tDiffuse,vUv+off).r; col.g=texture2D(tDiffuse,vUv).g; col.b=texture2D(tDiffuse,vUv-off).b;
+      // gentle film grade: warm highlights, cool-teal shadows, a touch of contrast
+      float l=dot(col,vec3(0.2126,0.7152,0.0722));
+      col=mix(col,col*vec3(0.93,0.98,1.04),(1.0-smoothstep(0.0,0.45,l))*0.5);
+      col=mix(col,col*vec3(1.04,1.0,0.94),smoothstep(0.45,1.0,l)*0.6);
+      col=mix(vec3(l),col,1.06);
+      col=(col-0.5)*1.04+0.5;
+      // vignette
+      col*=mix(1.0,smoothstep(0.85,0.18,r2*1.9),0.55);
+      // film grain
+      float g=h12(vUv*uRes+fract(uTime*7.13)*317.0)-0.5;
+      col+=g*0.022*(1.0-l*0.6);
+      gl_FragColor=vec4(clamp(col,0.0,1.0)*uFade,1.0);
+    }`,
+});
+composer.addPass(grade);
+
+/* =====================================================================
+   CONTROLS, VIEWPOINTS, CINEMATIC TOUR
+   ===================================================================== */
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = PI * 0.495; controls.minDistance = 2; controls.maxDistance = 2500;
+controls.target.set(0, 8.5, 0);
+const VIEWS = {
+  library: { p: V3(42, 5.5, 13), t: V3(0, 8.5, 0) },
+  curetes: { p: V3(104, 9.6, 34), t: V3(30, 4, 8) },
+  hadrian: { p: V3(70, 4.2, 26), t: V3(78, 5, 8) },
+  theatre: { p: V3(-40, 22, -470), t: V3(100, 10, -462) },
+  aerial: { p: V3(-260, 150, 160), t: V3(40, 0, -160) },
+};
+let flight = null;
+function flyTo(v) { flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: v.p.clone(), t1: v.t.clone(), s: performance.now() }; }
+
+function shot(t0, t1, pos, tgt, fov = 42, ease = true) {
+  const pc = new THREE.CatmullRomCurve3(pos.map(p => V3(...p)), false, 'centripetal');
+  const tc = new THREE.CatmullRomCurve3(tgt.map(p => V3(...p)), false, 'centripetal');
+  return { t0, t1, at(t) { let u = clamp((t - t0) / (t1 - t0), 0, 1); if (ease) u = u * u * (3 - 2 * u) * 0.35 + u * 0.65; return { p: pc.getPoint(u), t: tc.getPoint(u), fov: typeof fov === 'function' ? fov(u) : fov }; } };
+}
+function curetesShot(t0, t1) {
+  return {
+    t0, t1, at(t) {
+      const u = clamp((t - t0) / (t1 - t0), 0, 1); const e = u * u * (3 - 2 * u) * 0.25 + u * 0.75;
+      const s = lerp(118, 22, e);
+      const A = pathAt(CURETES, s); const p = A.p.clone().addScaledVector(A.nrm, 1.2); p.y += 1.75 + Math.sin(u * 30) * 0.015;
+      const B = pathAt(CURETES, Math.max(0, s - 32)); const tg = B.p.clone(); tg.y += 2.6;
+      const lib = V3(0, 8.0, 0); tg.lerp(lib, smooth(0.45, 1.0, u));
+      return { p, t: tg, fov: 46 };
+    }
+  };
+}
+const TOUR = [
+  shot(0, 7, [[-420, 132, 230], [-330, 108, 150], [-245, 86, 82]], [[20, 6, -100], [30, 4, -110], [36, 4, -110]], 40),
+  shot(7, 13, [[-215, 7.5, -463], [-130, 8.5, -466], [-40, 10.5, -470]], [[96, 12, -462], [100, 13, -462], [104, 15, -462]], 44),
+  shot(13, 19.5, [[30, 34, -545], [52, 44, -500], [58, 46, -445]], [[110, 10, -470], [112, 8, -462], [110, 8, -452]], 48),
+  curetesShot(19.5, 27),
+  shot(27, 34.5, [[34, 1.75, 11], [26, 3.2, 5], [19, 6.5, -1.5]], [[0, 8.6, 0], [0, 9.2, 0], [0, 10.4, 0]], 46),
+  shot(34.5, 42, [[48, 11, 34], [95, 42, 80], [165, 92, 140]], [[6, 7, -2], [10, 4, -30], [20, 0, -120]], 44),
+];
+const TOUR_LEN = 42;
+const CAPTIONS = [
+  { t0: 1.2, t1: 6.4, k: 'İzmir · Türkiye', t: 'EPHESUS', s: 'City of Artemis' },
+  { t0: 8.0, t1: 12.4, k: 'Arcadian Way', t: '', s: 'Marble road to the ancient harbour' },
+  { t0: 14.0, t1: 18.9, k: '1st century AD', t: '', s: 'The Great Theatre · 25,000 seats' },
+  { t0: 20.4, t1: 26.4, k: 'Curetes Street', t: '', s: 'Temple of Hadrian · AD 138' },
+  { t0: 28.0, t1: 33.8, k: 'AD 117', t: '', s: 'The Library of Celsus' },
+  { t0: 36.0, t1: 42.0, k: 'UNESCO World Heritage', t: 'EPHESUS', s: 'Walk where empires rose' },
+];
+const capEl = { root: document.getElementById('caption'), k: document.getElementById('ck'), t: document.getElementById('ct'), s: document.getElementById('cs') };
+let lastCap = null;
+function updateCaption(t) {
+  const c = CAPTIONS.find(c => t >= c.t0 && t < c.t1);
+  if (!c) { capEl.root.style.opacity = 0; return; }
+  if (c !== lastCap) { capEl.k.textContent = c.k; capEl.t.textContent = c.t; capEl.s.textContent = c.s; capEl.t.style.display = c.t ? 'block' : 'none'; lastCap = c; }
+  const a = Math.min(smooth(c.t0, c.t0 + 1.0, t), 1 - smooth(c.t1 - 1.0, c.t1, t));
+  capEl.root.style.opacity = a.toFixed(3);
+  capEl.root.style.transform = `translateY(${(1 - a) * 8}px)`;
+  capEl.root.style.letterSpacing = '0';
+}
+function tourAt(t) {
+  const s = TOUR.find(s => t >= s.t0 && t < s.t1) || TOUR[TOUR.length - 1];
+  const v = s.at(t);
+  camera.position.copy(v.p); camera.fov = v.fov; camera.updateProjectionMatrix(); camera.lookAt(v.t); controls.target.copy(v.t);
+  // dip to black between shots + fade in / out
+  let f = 1; for (const sh of TOUR) { f = Math.min(f, smooth(0, 0.28, Math.abs(t - sh.t0)) + (sh.t0 === 0 ? 1 : 0)); }
+  f = Math.min(f, smooth(0, 1.2, t), 1 - smooth(TOUR_LEN - 1.4, TOUR_LEN, t));
+  grade.uniforms.uFade.value = f;
+  updateCaption(t);
+}
+
+/* ---- shadow frustum follows the view ---- */
+const _fwd = new THREE.Vector3();
+function updateShadow() {
+  camera.getWorldDirection(_fwd);
+  const hgt = Math.max(0, camera.position.y - groundYcache(camera.position.x, camera.position.z));
+  const size = clamp(55 + hgt * 1.9, 60, 420);
+  const center = camera.position.clone().addScaledVector(V3(_fwd.x, 0, _fwd.z).normalize(), size * 0.55);
+  center.y = groundYcache(center.x, center.z);
+  const d = U.uSunDir.value;
+  // snap to texel grid to avoid shimmering
+  const texel = (size * 2) / sun.shadow.mapSize.x;
+  const lm = new THREE.Matrix4().lookAt(V3(0, 0, 0), d.clone().negate(), V3(0, 1, 0)); const inv = lm.clone().invert();
+  const lc = center.clone().applyMatrix4(inv); lc.x = Math.round(lc.x / texel) * texel; lc.y = Math.round(lc.y / texel) * texel; center.copy(lc.applyMatrix4(lm));
+  sun.position.copy(center).addScaledVector(d, 600); sun.target.position.copy(center); sun.target.updateMatrixWorld();
+  SC.left = -size; SC.right = size; SC.top = size; SC.bottom = -size; SC.updateProjectionMatrix();
+}
+const _gyc = new Map();
+function groundYcache(x, z) { const k = Math.round(x / 4) + ',' + Math.round(z / 4); if (!_gyc.has(k)) { if (_gyc.size > 5000) _gyc.clear(); _gyc.set(k, groundY(Math.round(x / 4) * 4, Math.round(z / 4) * 4)); } return _gyc.get(k); }
+
+/* =====================================================================
+   BUILD
+   ===================================================================== */
+const lbar = document.getElementById('lbar'), lmsg = document.getElementById('lmsg');
+const tick = (p, m) => new Promise(r => { lbar.style.width = (p * 100) + '%'; lmsg.textContent = m; requestAnimationFrame(() => setTimeout(r, 0)); });
+async function build() {
+  await tick(0.05, 'shaping the valley of the Kaystros…'); buildTerrain();
+  await tick(0.2, 'raising the Library of Celsus…'); rnd = mulberry32(117); buildLibrary();
+  await tick(0.35, 'paving Curetes Street…'); rnd = mulberry32(138); buildCourtyard(); buildCuretes();
+  await tick(0.5, 'setting out the Marble Street and the agora…'); rnd = mulberry32(41); buildMarbleStreet(); buildAgora();
+  await tick(0.6, 'cutting the Great Theatre into Panayır Dağı…'); rnd = mulberry32(25); buildTheatre(); buildArcadian();
+  await tick(0.72, 'planting pines, cypresses and olive groves…'); buildVegetation();
+  await tick(0.85, 'merging stone…'); flushBatches(); INSTS.forEach(i => i.build());
+  await tick(0.92, 'lighting the Aegean sky…'); setSun(+(PARAMS.get('sun') || 27)); document.getElementById('sun').value = PARAMS.get('sun') || 27;
+  updateShadow();
+  renderer.compile(scene, camera);
+  await tick(1.0, 'welcome to Ephesus');
+}
+
+let touring = false, tourStart = 0;
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.1); U.uTime.value += dt; grade.uniforms.uTime.value = U.uTime.value;
+  if (touring) { const t = (performance.now() - tourStart) / 1000; if (t > TOUR_LEN) stopTour(); else tourAt(t); }
+  else {
+    if (flight) { const u = clamp((performance.now() - flight.s) / 2200, 0, 1); const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; camera.position.lerpVectors(flight.p0, flight.p1, e); controls.target.lerpVectors(flight.t0, flight.t1, e); if (u >= 1) flight = null; }
+    controls.update();
+    const gy = groundYcache(camera.position.x, camera.position.z) + 1.2; if (camera.position.y < gy) camera.position.y = gy;
+  }
+  updateShadow();
+  composer.render();
+}
+function startTour() { touring = true; tourStart = performance.now(); document.body.classList.add('touring'); document.getElementById('bars').style.opacity = 1; ['hud', 'panel', 'help'].forEach(id => document.getElementById(id).style.opacity = 0.0); document.getElementById('tour').textContent = '■ Stop Tour'; }
+function stopTour() { touring = false; grade.uniforms.uFade.value = 1; capEl.root.style.opacity = 0; document.getElementById('bars').style.opacity = 0; ['hud', 'panel', 'help'].forEach(id => document.getElementById(id).style.opacity = 1); camera.fov = 42; camera.updateProjectionMatrix(); document.getElementById('tour').textContent = '▶ Cinematic Tour'; }
+document.getElementById('tour').onclick = () => touring ? stopTour() : startTour();
+document.getElementById('panel').addEventListener('mouseenter', () => { if (touring) document.getElementById('panel').style.opacity = 1; });
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { if (touring) stopTour(); flyTo(VIEWS[b.dataset.view]); });
+let sunT = null; document.getElementById('sun').oninput = (e) => { clearTimeout(sunT); const v = +e.target.value; sunT = setTimeout(() => setSun(v), 60); };
+addEventListener('resize', () => { if (CAPTURE) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); if (gtao) gtao.setSize(innerWidth, innerHeight); grade.uniforms.uRes.value.set(innerWidth, innerHeight); });
+
+// deterministic frame API for offline rendering of the promotional film
+window.EPH = {
+  duration: TOUR_LEN,
+  ready: null,
+  renderAt(t) { U.uTime.value = 100 + t; grade.uniforms.uTime.value = t; tourAt(t); updateShadow(); composer.render(); },
+  view(p, tg, fov = 42) { camera.position.set(...p); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(V3(...tg)); updateShadow(); grade.uniforms.uFade.value = 1; composer.render(); },
+  setSun,
+};
+window.EPH.ready = build().then(() => {
+  const L = document.getElementById('loader');
+  if (CAPTURE) { document.body.classList.add('capture'); L.remove(); document.getElementById('bars').style.opacity = 1; document.getElementById('bars').style.transition = 'none'; }
+  else { L.style.opacity = 0; setTimeout(() => L.remove(), 1300); camera.position.copy(VIEWS.library.p); controls.target.copy(VIEWS.library.t); requestAnimationFrame(frame); if (PARAMS.has('tour')) startTour(); }
+  return true;
+});
+</script>
+</body>
+</html>
